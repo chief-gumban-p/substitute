@@ -1,0 +1,3495 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>보결(결보강) 및 출장·연수 현황 보드</title>
+  <!-- Tailwind CSS CDN (v3) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* 커스텀 스크롤바 (주간 매트릭스·모달 가독성) */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* 인쇄 전용 요소 기본 숨김 */
+    .print-only {
+      display: none !important;
+    }
+
+    /* 인쇄 레이아웃 최적화 */
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      .print-container {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .print-card {
+        box-shadow: none !important;
+        border-color: #cbd5e1 !important;
+        break-inside: avoid;
+      }
+
+      .print-unclip {
+        overflow: visible !important;
+        max-height: none !important;
+      }
+
+      .print-table {
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+        font-size: 10px !important;
+      }
+
+      .print-table th,
+      .print-table td {
+        position: static !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        padding: 4px !important;
+      }
+
+      .print-hide-overflow-hint {
+        display: none !important;
+      }
+
+      .print-show-all-event {
+        display: flex !important;
+      }
+    }
+  </style>
+
+  <!-- 보기 모드에 따라 세로(일간)/가로(주간·월간) 용지 방향 동적 적용 -->
+  <style id="dynamic-print-page-style">
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- ==================== 상단 헤더 & 툴바 ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 space-y-3">
+      <!-- 1단: 타이틀 & 주요 도구 버튼 -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">보결(결보강) 및 출장·연수 현황</h1>
+            <p class="text-xs text-slate-500 hidden sm:block">1~6학년 · 전담 · 특수 · 보건 복무 공유 및 교시별 보결 배정(교무 입력)</p>
+          </div>
+        </div>
+
+        <!-- 우측 도구 버튼 영역 -->
+        <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
+          <!-- 동기화 상태 배지 -->
+          <div id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl border bg-slate-50 text-slate-600 border-slate-200">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span>연결 확인 중</span>
+          </div>
+
+          <!-- 접속 역할 배지 -->
+          <span id="role-status-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl border bg-blue-50 text-blue-700 border-blue-200">
+            <i data-lucide="user" class="w-3.5 h-3.5"></i>
+            <span id="role-status-label">일반 교사</span>
+          </span>
+
+          <button type="button" onclick="openStatsModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition shadow-sm" title="보결 누적 통계">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-600"></i>
+            <span class="hidden sm:inline">보결 통계</span>
+          </button>
+
+          <button type="button" id="firebase-guide-btn" onclick="openFirebaseGuideModal()" class="hidden inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition shadow-sm" title="Firebase 연동 설정 및 보안 규칙 안내">
+            <i data-lucide="cloud" class="w-4 h-4 text-indigo-600"></i>
+            <span class="hidden xl:inline">연동 설정</span>
+          </button>
+
+          <button type="button" id="data-mgmt-btn" onclick="openDataModal()" class="hidden inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition shadow-sm" title="데이터 백업·복원·초기화 (교무 전용)">
+            <i data-lucide="database" class="w-4 h-4 text-amber-600"></i>
+            <span class="hidden sm:inline">데이터 관리</span>
+          </button>
+
+          <button type="button" onclick="handlePrint()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition shadow-sm" title="현재 화면 인쇄 또는 PDF 저장">
+            <i data-lucide="printer" class="w-4 h-4 text-slate-500"></i>
+            <span class="hidden md:inline">인쇄</span>
+          </button>
+
+          <button type="button" onclick="handleLogout()" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-xl hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition shadow-sm" title="역할 전환 / 로그아웃">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span class="hidden lg:inline">역할 전환</span>
+          </button>
+
+          <button type="button" onclick="openEventModal()" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>일정 등록</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2단: 보기 전환 / 날짜 이동 / 필터 -->
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pt-2.5 border-t border-slate-100">
+        <!-- 좌측: 일간·주간·월간 전환 + 날짜 이동 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+            <button type="button" id="view-btn-daily" onclick="setView('daily')" class="px-3 py-1.5 text-xs font-bold rounded-lg transition bg-white text-indigo-700 shadow-sm">일간</button>
+            <button type="button" id="view-btn-weekly" onclick="setView('weekly')" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">주간</button>
+            <button type="button" id="view-btn-monthly" onclick="setView('monthly')" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">월간</button>
+          </div>
+
+          <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+            <button type="button" onclick="navigatePeriod(-1)" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition" title="이전 기간" aria-label="이전 기간">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="current-date-label" class="px-2 sm:px-3 text-xs sm:text-sm font-bold text-slate-900 min-w-[140px] sm:min-w-[175px] text-center select-none">-</span>
+            <button type="button" onclick="navigatePeriod(1)" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition" title="다음 기간" aria-label="다음 기간">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="goToday()" class="ml-0.5 px-2.5 py-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">오늘</button>
+          </div>
+        </div>
+
+        <!-- 우측: 필터 (학년/학급, 일정 유형, 미배정만, 초기화) -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-dept" onchange="applyFilters()" aria-label="학년/학급 필터" class="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">전체 학년/학급</option>
+            <option value="1">1학년</option>
+            <option value="2">2학년</option>
+            <option value="3">3학년</option>
+            <option value="4">4학년</option>
+            <option value="5">5학년</option>
+            <option value="6">6학년</option>
+            <option value="전담">전담</option>
+            <option value="특수">특수</option>
+            <option value="보건">보건</option>
+            <option value="__NONE__">미지정</option>
+          </select>
+
+          <select id="filter-type" onchange="applyFilters()" aria-label="일정 유형 필터" class="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">전체 유형</option>
+            <option value="출장">출장</option>
+            <option value="연수">연수</option>
+            <option value="조퇴">조퇴</option>
+            <option value="외출">외출</option>
+            <option value="연가">연가</option>
+            <option value="병가">병가</option>
+            <option value="공가">공가</option>
+            <option value="기타">기타</option>
+          </select>
+
+          <button type="button" id="filter-unassigned-btn" onclick="toggleUnassignedOnly()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+            <span>미배정만</span>
+          </button>
+
+          <button type="button" id="filter-reset-btn" onclick="resetFilters()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition" title="필터 초기화">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>초기화</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 인쇄 전용 헤더 ==================== -->
+  <section id="print-header" class="print-only px-2 pb-3 mb-3 border-b-2 border-slate-800">
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <h2 id="print-title" class="text-lg font-extrabold text-slate-900">보결(결보강) 및 출장·연수 현황</h2>
+        <p id="print-subtitle" class="text-xs text-slate-600 mt-0.5">-</p>
+      </div>
+      <div class="text-right text-[11px] text-slate-600 leading-relaxed">
+        <div id="print-filter-info">필터: 전체</div>
+        <div id="print-timestamp">출력 일시: -</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 메인 콘텐츠 영역 ==================== -->
+  <main id="main-content" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 print-container">
+    <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm">
+      <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-3"></div>
+      <p class="text-sm font-semibold text-slate-700">현황 보드를 준비하고 있습니다...</p>
+    </div>
+  </main>
+
+  <!-- ==================== 푸터 안내 ==================== -->
+  <footer class="border-t border-slate-200 bg-white/70 py-3 px-4 text-center text-xs text-slate-500 no-print">
+    <span id="footer-status-text">일반 교사는 일정 등록 및 기본 정보 수정만 가능하며, 보결 교사 배정·일정 삭제·데이터 관리는 교무 계정 전용입니다. 병가·연가 사유는 비공개로 보호됩니다.</span>
+  </footer>
+
+  <!-- ==================== 일정 등록 / 수정 모달 ==================== -->
+  <div id="event-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-xl overflow-hidden border border-slate-200 my-auto">
+      <div class="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+          </div>
+          <h2 id="event-modal-title" class="text-base font-bold text-slate-900">일정 등록</h2>
+        </div>
+        <button type="button" onclick="closeEventModal()" aria-label="닫기" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="event-form" onsubmit="saveEvent(event)" class="p-5 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+        <input type="hidden" id="ev-id" />
+
+        <!-- 학년/학급(선택) & 성명(필수) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="ev-dept" class="block text-xs font-semibold text-slate-700 mb-1">
+              학년/학급 <span class="text-[11px] font-normal text-slate-400">(선택)</span>
+            </label>
+            <select id="ev-dept" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">선택 안 함</option>
+              <option value="1">1학년</option>
+              <option value="2">2학년</option>
+              <option value="3">3학년</option>
+              <option value="4">4학년</option>
+              <option value="5">5학년</option>
+              <option value="6">6학년</option>
+              <option value="전담">전담</option>
+              <option value="특수">특수</option>
+              <option value="보건">보건</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="ev-name" class="block text-xs font-semibold text-slate-700 mb-1">
+              성명 <span class="text-rose-500">*</span>
+            </label>
+            <input type="text" id="ev-name" required maxlength="20" placeholder="홍길동" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- 일정 유형 & 시간 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="ev-type" class="block text-xs font-semibold text-slate-700 mb-1">
+              일정 유형 <span class="text-rose-500">*</span>
+            </label>
+            <select id="ev-type" onchange="toggleReasonRestriction()" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="출장">출장</option>
+              <option value="연수">연수</option>
+              <option value="조퇴">조퇴</option>
+              <option value="외출">외출</option>
+              <option value="연가">연가</option>
+              <option value="병가">병가</option>
+              <option value="공가">공가</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="ev-time" class="block text-xs font-semibold text-slate-700 mb-1">시간 구분</label>
+            <input type="text" id="ev-time" maxlength="30" placeholder="예: 종일, 오전, 13:30~16:30" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- 시작일 & 종료일 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="ev-start-date" class="block text-xs font-semibold text-slate-700 mb-1">
+              시작일 <span class="text-rose-500">*</span>
+            </label>
+            <input type="date" id="ev-start-date" required onchange="syncEndDateMin()" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label for="ev-end-date" class="block text-xs font-semibold text-slate-700 mb-1">종료일</label>
+            <input type="date" id="ev-end-date" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- 사유 / 장소 (병가·연가 시 입력 제한) -->
+        <div>
+          <label for="ev-reason" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+            <span>사유 / 장소</span>
+            <span id="ev-reason-lock-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+              <i data-lucide="lock" class="w-3 h-3"></i>입력 금지(비공개)
+            </span>
+          </label>
+          <input type="text" id="ev-reason" maxlength="80" placeholder="예: 교육지원청 협의회, ○○초등학교 연수" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed" />
+          <p id="ev-reason-notice" class="hidden mt-1.5 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+            <i data-lucide="shield-alert" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>개인정보 보호를 위해 병가·연가 선택 시 사유 및 장소는 입력할 수 없습니다.</span>
+          </p>
+        </div>
+
+        <!-- 보결 수업 필요 및 교시별 보결 배정 (교무 입력) -->
+        <div class="pt-3 border-t border-slate-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" id="ev-needs-sub" onchange="toggleSubSection()" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-60" />
+              <span class="text-sm font-bold text-slate-800">보결 수업 필요</span>
+            </label>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+              <i data-lucide="user-cog" class="w-3 h-3"></i>
+              보결 교사: 교무 입력
+            </span>
+          </div>
+
+          <div id="sub-assignment-section" class="hidden space-y-3 pt-1">
+            <div id="sub-role-guide-banner" class="flex items-start gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900">
+              <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+              <span id="sub-role-guide-text">일반 교사는 보결이 필요한 <strong>교시만 체크</strong>해 저장하세요. 보결 교사 배정·수정은 <strong>교무 계정</strong> 전용입니다.</span>
+            </div>
+
+            <!-- 선택 교시 일괄 적용 (교무 입력 편의) -->
+            <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-[11px] font-bold text-slate-600 shrink-0">선택 교시 일괄 입력 (교무)</span>
+              <input type="text" id="sub-bulk-teacher" maxlength="20" placeholder="보결 담당자 성명 입력"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();applyBulkSubTeacher();}"
+                class="flex-1 min-w-[130px] px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed" />
+              <button type="button" id="sub-bulk-apply-btn" onclick="applyBulkSubTeacher()" class="px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed">
+                일괄 적용
+              </button>
+            </div>
+
+            <!-- 1~6교시 별도 입력 그리드 -->
+            <div id="sub-periods-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- 하단 버튼 -->
+        <div class="flex items-center justify-between gap-2 pt-4 border-t border-slate-100">
+          <button type="button" id="ev-delete-btn" onclick="confirmDeleteEvent()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>삭제</span>
+          </button>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeEventModal()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition">취소</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm">
+              <i data-lucide="check" class="w-4 h-4"></i>
+              <span>저장</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 보결 누적 통계 모달 ==================== -->
+  <div id="stats-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden border border-slate-200 my-auto">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">보결 누적 시수 통계</h2>
+            <p class="text-[11px] text-slate-500">공정한 보결 배정을 위한 담당자별 누적 현황 (보결 교사: 교무 입력)</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeStatsModal()" aria-label="닫기" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+            <button type="button" id="stats-scope-all" onclick="setStatsScope('all')" class="px-3 py-1 text-xs font-bold rounded-lg transition bg-white text-indigo-700 shadow-sm">전체 기간</button>
+            <button type="button" id="stats-scope-month" onclick="setStatsScope('month')" class="px-3 py-1 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">기준 월</button>
+            <button type="button" id="stats-scope-week" onclick="setStatsScope('week')" class="px-3 py-1 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">기준 주</button>
+          </div>
+          <span id="stats-period-label" class="text-xs font-semibold text-slate-500">전체 등록 일정 기준</span>
+        </div>
+
+        <div id="stats-content-area" class="space-y-3"></div>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button type="button" onclick="closeStatsModal()" class="px-4 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 역할 기반 비밀번호 로그인 게이트 ==================== -->
+  <div id="auth-gate-modal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 my-auto">
+      <div class="px-6 pt-7 pb-5 bg-gradient-to-br from-indigo-600 to-blue-600 text-white text-center">
+        <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur border border-white/25 mx-auto flex items-center justify-center mb-3 shadow-sm">
+          <i data-lucide="shield-check" class="w-7 h-7 text-white"></i>
+        </div>
+        <h2 class="text-lg sm:text-xl font-bold tracking-tight">보결 및 출장·연수 현황 보드</h2>
+        <p class="text-xs text-indigo-100 mt-1">역할을 선택하고 공용 비밀번호만 입력해 입장하세요.</p>
+      </div>
+
+      <form id="auth-gate-form" onsubmit="handleAuthGateSubmit(event)" class="p-6 space-y-5">
+        <!-- 체험 모드 안내 (실제 Firebase 설정 입력 시 자동 숨김) -->
+        <div id="auth-demo-banner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-2">
+          <div class="flex items-start gap-2">
+            <i data-lucide="flask-conical" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <div class="leading-relaxed">
+              <p class="font-bold">연동 전 체험 모드입니다.</p>
+              <p class="mt-0.5 text-amber-800">아래 체험 비밀번호로 권한 차이를 먼저 테스트해 보세요. (실제 실시간 공유는 하단 <strong>연동 가이드</strong> 참고)</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button type="button" onclick="fillDemoLogin('teacher')" class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 transition">
+              일반 교사 (<code class="font-bold">1234</code>)
+            </button>
+            <button type="button" onclick="fillDemoLogin('admin')" class="px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 transition">
+              교무 (<code class="font-bold">admin1234</code>)
+            </button>
+          </div>
+        </div>
+
+        <!-- 역할 탭 선택 -->
+        <div class="space-y-1.5">
+          <span class="block text-xs font-semibold text-slate-700">접속 역할 선택</span>
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl border border-slate-200">
+            <button type="button" id="login-role-teacher" onclick="selectLoginRole('teacher')" class="flex flex-col items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-white text-blue-700 shadow-sm">
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="user" class="w-4 h-4"></i>일반 교사</span>
+              <span class="text-[10px] font-medium opacity-75">조회 · 일정 등록</span>
+            </button>
+            <button type="button" id="login-role-admin" onclick="selectLoginRole('admin')" class="flex flex-col items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900">
+              <span class="inline-flex items-center gap-1.5"><i data-lucide="user-cog" class="w-4 h-4"></i>교무 (관리자)</span>
+              <span class="text-[10px] font-medium opacity-75">보결 배정 · 삭제 · 관리</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 비밀번호 입력 (이메일 숨김) -->
+        <div>
+          <label for="auth-gate-pw" id="auth-gate-pw-label" class="block text-xs font-semibold text-slate-700 mb-1.5">일반 교사 공용 비밀번호</label>
+          <div class="relative">
+            <input type="password" id="auth-gate-pw" autocomplete="current-password" required class="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="비밀번호 입력" />
+            <button type="button" onclick="togglePasswordVisibility('auth-gate-pw', 'auth-gate-pw-icon')" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600" title="표시/숨김" aria-label="비밀번호 표시 전환">
+              <i id="auth-gate-pw-icon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <p id="auth-gate-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 leading-relaxed"></p>
+
+        <button type="submit" id="auth-gate-submit-btn" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>입장하기</span>
+        </button>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+          <span id="auth-gate-mode-hint">아이디 입력 없이 공용 비밀번호로 접속합니다.</span>
+          <button type="button" onclick="openFirebaseGuideModal()" class="font-semibold text-indigo-600 hover:underline shrink-0 ml-2">연동 가이드</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Firebase 연동 설정 & 보안 규칙 안내 모달 ==================== -->
+  <div id="firebase-guide-modal" class="fixed inset-0 z-[68] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden border border-slate-200 my-auto">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="cloud-cog" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">GitHub Pages + Firebase 연동 설정 가이드</h2>
+            <p class="text-[11px] text-slate-500">공용 역할 계정 2개 방식 (일반 교사 / 교무 권한 분리)</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeFirebaseGuideModal()" aria-label="닫기" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-5 max-h-[78vh] overflow-y-auto text-xs sm:text-sm text-slate-700">
+        <ol class="space-y-3 list-decimal list-inside leading-relaxed">
+          <li>
+            <strong>Firebase 프로젝트 생성</strong>:
+            <span class="text-slate-600">Firebase 콘솔에서 새 프로젝트를 만들고, <strong>웹 앱(&lt;/&gt;)</strong>을 등록해 설정값(<code>firebaseConfig</code>)을 발급받습니다.</span>
+          </li>
+          <li>
+            <strong>Authentication 활성화 및 역할 계정 2개 추가</strong>:
+            <div class="mt-1.5 ml-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <p>로그인 방법에서 <strong>이메일/비밀번호</strong>를 사용 설정한 뒤, 사용자 탭에서 아래 2개 계정을 추가합니다.</p>
+              <p>• 일반 교사: <code class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">teacher@school.local</code> (학교 공용 비밀번호 설정)</p>
+              <p>• 교무(관리자): <code class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold">admin@school.local</code> (교무 전용 비밀번호 설정)</p>
+            </div>
+          </li>
+          <li>
+            <strong>Firestore Database 생성 후 아래 보안 규칙 게시</strong>:
+            <div class="mt-2 ml-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-600">Firestore 보안 규칙 (복사해서 붙여넣기)</span>
+                <button type="button" onclick="copyTextById('firestore-rules-code', '보안 규칙이 클립보드에 복사되었습니다.')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>복사
+                </button>
+              </div>
+              <pre id="firestore-rules-code" class="p-3 rounded-xl bg-slate-900 text-slate-100 text-[11px] leading-relaxed overflow-x-auto select-all">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /artifacts/{appId}/public/data/school_sub_events/{docId} {
+      function isAdmin() {
+        return request.auth != null
+          && request.auth.token.email == 'admin@school.local';
+      }
+      function isTeacher() {
+        return request.auth != null
+          && request.auth.token.email == 'teacher@school.local';
+      }
+
+      // 로그인한 교직원만 조회 가능
+      allow read: if isAdmin() || isTeacher();
+
+      // 교무: 생성·수정·삭제 전체 허용
+      allow create, update, delete: if isAdmin();
+
+      // 일반 교사: 신규 등록 허용 (보결 교사 배정값은 비워두어야 함)
+      allow create: if isTeacher()
+        && (!('subs' in request.resource.data)
+            || (request.resource.data.subs is map
+                && request.resource.data.subs.size() == 0));
+
+      // 일반 교사: 기본 일정 수정 허용 (보결 교사 배정 subs 필드 변경 불가)
+      allow update: if isTeacher()
+        && !request.resource.data.diff(resource.data)
+              .affectedKeys().hasAny(['subs']);
+    }
+  }
+}</pre>
+            </div>
+          </li>
+          <li>
+            <strong>코드 하단에 설정값 입력 후 GitHub Pages 배포</strong>:
+            <div class="mt-2 ml-4 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-600"><code>index.html</code> 하단 <code>MANUAL_FIREBASE_CONFIG</code> 예시</span>
+                <button type="button" onclick="copyTextById('firebase-config-sample', '설정 코드 예시가 복사되었습니다.')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>복사
+                </button>
+              </div>
+              <pre id="firebase-config-sample" class="p-3 rounded-xl bg-slate-900 text-slate-100 text-[11px] leading-relaxed overflow-x-auto select-all">const MANUAL_FIREBASE_CONFIG = {
+  apiKey: "여기에_apiKey_입력",
+  authDomain: "프로젝트ID.firebaseapp.com",
+  projectId: "프로젝트ID",
+  storageBucket: "프로젝트ID.firebasestorage.app",
+  messagingSenderId: "발신자번호",
+  appId: "앱ID"
+};</pre>
+            </div>
+          </li>
+        </ol>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+          <span>현재 접속 모드: <strong id="guide-current-mode" class="text-slate-900">-</strong></span>
+          <span class="break-all">UID: <code id="guide-current-uid" class="text-slate-800">-</code></span>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button type="button" onclick="closeFirebaseGuideModal()" class="px-4 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 데이터 관리 모달 (교무 계정 전용) ==================== -->
+  <div id="data-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden border border-slate-200 my-auto">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <i data-lucide="database" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">데이터 관리 (교무 전용)</h2>
+            <p class="text-[11px] text-slate-500">전체 일정 백업·복원·초기화 및 연결 정보 확인</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeDataModal()" aria-label="닫기" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-slate-500">현재 저장된 일정</div>
+            <div id="data-count-info" class="font-bold text-slate-900 text-sm mt-0.5">0건</div>
+          </div>
+          <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-slate-500">저장소 상태</div>
+            <div id="data-mode-info" class="font-bold text-indigo-700 text-sm mt-0.5">-</div>
+          </div>
+        </div>
+
+        <!-- 백업 / 불러오기 -->
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">백업 및 복원 (JSON)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" onclick="exportJSON()" class="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>백업 내보내기</span>
+            </button>
+
+            <button type="button" onclick="document.getElementById('import-file-input').click()" class="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl transition">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>파일 불러오기</span>
+            </button>
+            <input type="file" id="import-file-input" accept=".json,application/json" onchange="importJSON(event)" class="hidden" />
+          </div>
+        </div>
+
+        <!-- 샘플 / 초기화 -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-100">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">데이터 정리</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" onclick="restoreSampleData()" class="flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+              <span>샘플 데이터 복원</span>
+            </button>
+
+            <button type="button" onclick="clearAllData()" class="flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>전체 데이터 초기화</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 비밀번호 변경 안내 -->
+        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-900 space-y-1.5 leading-relaxed">
+          <div class="font-bold flex items-center gap-1.5">
+            <i data-lucide="key-round" class="w-4 h-4 text-indigo-600"></i>
+            <span>공용 비밀번호 변경 안내</span>
+          </div>
+          <p>
+            실제 Firebase 연동 후에는 <strong>Firebase 콘솔 → Authentication → Users</strong>에서
+            <code>teacher@school.local</code> 또는 <code>admin@school.local</code> 계정의 비밀번호를 재설정할 수 있습니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button type="button" onclick="closeDataModal()" class="px-4 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 인쇄 제한 환경 대체 출력 모달 ==================== -->
+  <div id="print-fallback-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200 my-auto">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">인쇄 / PDF 저장</h2>
+        </div>
+        <button type="button" onclick="closePrintFallbackModal()" aria-label="닫기" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+          현재 미리보기(보안 프레임) 환경에서는 브라우저 인쇄 창 호출이 제한될 수 있습니다. 아래 방법 중 편한 방식으로 출력하거나 PDF로 저장하세요.
+        </div>
+
+        <div class="space-y-2.5">
+          <button type="button" onclick="openPrintableWindow()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>새 창에서 인쇄용 화면 열기</span>
+          </button>
+
+          <button type="button" onclick="downloadPrintableHtml()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            <span>인쇄용 HTML 파일 저장 (오프라인 출력)</span>
+          </button>
+
+          <button type="button" onclick="tryNativePrint()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl transition">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>브라우저 인쇄 창 직접 호출</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button type="button" onclick="closePrintFallbackModal()" class="px-4 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 공통 확인 모달 (confirm 대체) ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden border border-slate-200">
+      <div class="p-5 sm:p-6 space-y-2.5">
+        <h3 id="confirm-title" class="text-base font-bold text-slate-900">확인</h3>
+        <p id="confirm-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeConfirm()" class="px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 transition">취소</button>
+        <button type="button" id="confirm-ok-btn" onclick="executeConfirm()" class="px-4 py-1.5 text-xs sm:text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 토스트 알림 컨테이너 ==================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[80] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none no-print"></div>
+
+  <!-- ==================== 메인 애플리케이션 스크립트 ==================== -->
+  <script>
+    // =========================================================================
+    // 1. 상수 및 기본 설정 (9개 학년/학급 + 미지정, 일정 유형, 색상 팔레트)
+    // =========================================================================
+    const WEEKDAYS_KO = ['일', '월', '화', '수', '목', '금', '토'];
+    const EVENT_TYPES = ['출장', '연수', '조퇴', '외출', '연가', '병가', '공가', '기타'];
+    const RESTRICTED_REASON_TYPES = ['병가', '연가'];
+    const MAX_PERIOD = 6;
+    const ROLE_LABELS = {
+      teacher: '일반 교사',
+      admin: '교무'
+    };
+    // 체험 모드(Firebase 미설정 시) 전용 테스트 비밀번호
+    const DEMO_PASSWORDS = {
+      teacher: '1234',
+      admin: 'admin1234'
+    };
+
+    const DEPTS = [
+      { id: '1', label: '1학년', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+      { id: '2', label: '2학년', badge: 'bg-orange-50 text-orange-700 border-orange-200' },
+      { id: '3', label: '3학년', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
+      { id: '4', label: '4학년', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      { id: '5', label: '5학년', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+      { id: '6', label: '6학년', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      { id: '전담', label: '전담', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
+      { id: '특수', label: '특수', badge: 'bg-teal-50 text-teal-700 border-teal-200' },
+      { id: '보건', label: '보건', badge: 'bg-pink-50 text-pink-700 border-pink-200' }
+    ];
+
+    const UNASSIGNED_DEPT = {
+      id: '',
+      label: '미지정',
+      badge: 'bg-slate-100 text-slate-600 border-slate-200'
+    };
+
+    const TYPE_BADGE_MAP = {
+      '출장': 'bg-blue-100 text-blue-800 border-blue-200',
+      '연수': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+      '조퇴': 'bg-amber-100 text-amber-800 border-amber-200',
+      '외출': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      '연가': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      '병가': 'bg-rose-100 text-rose-800 border-rose-200',
+      '공가': 'bg-cyan-100 text-cyan-800 border-cyan-200',
+      '기타': 'bg-slate-100 text-slate-700 border-slate-200'
+    };
+
+    // =========================================================================
+    // 2. 전역 상태
+    // =========================================================================
+    const state = {
+      view: 'daily', // 'daily' | 'weekly' | 'monthly'
+      selectedDate: formatDate(new Date()),
+      filterDept: 'ALL', // 'ALL' | '__NONE__' | dept id
+      filterType: 'ALL', // 'ALL' | event type
+      filterUnassignedOnly: false,
+      events: [],
+      authRole: null, // null | 'teacher' | 'admin'
+      authMode: 'connecting', // 'connecting' | 'firebase-role' | 'preview-firestore' | 'demo-memory'
+      authEmail: '',
+      authUid: '',
+      syncStatus: 'connecting', // 'connecting' | 'live' | 'demo' | 'error'
+      isLoadingEvents: false,
+      selectedLoginRole: 'teacher',
+      statsScope: 'all' // 'all' | 'month' | 'week'
+    };
+
+    let editingSubTarget = null; // { eventId, period } | null
+    let confirmCallback = null;
+    let firebaseBridge = null;
+    let hasSeededPreview = false;
+
+    // =========================================================================
+    // 3. 공통 유틸리티 (날짜, 보안 이스케이프, 아이콘, 토스트, 확인 모달)
+    // =========================================================================
+    function formatDate(dateObj) {
+      const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseDate(dateStr) {
+      const parts = String(dateStr || '').split('-').map(Number);
+      if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      }
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function addDays(dateStr, diff) {
+      const d = parseDate(dateStr);
+      d.setDate(d.getDate() + diff);
+      return formatDate(d);
+    }
+
+    function formatDateTimeNow() {
+      const now = new Date();
+      return `${formatDate(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    // 선택 날짜 기준 월~금 평일 5일 반환
+    function getWeekDates(dateStr) {
+      const d = parseDate(dateStr);
+      const day = d.getDay(); // 0=일 ~ 6=토
+      const diffToMon = day === 0 ? -6 : (1 - day);
+      const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMon);
+      const list = [];
+      for (let i = 0; i < 5; i++) {
+        const cur = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+        list.push(formatDate(cur));
+      }
+      return list;
+    }
+
+    // 선택 날짜가 속한 월의 달력 그리드 (일~토) 반환
+    function getMonthGridDates(dateStr) {
+      const d = parseDate(dateStr);
+      const year = d.getFullYear();
+      const month = d.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+
+      const startOffset = firstDay.getDay();
+      const totalDays = lastDay.getDate();
+      const totalCells = Math.ceil((startOffset + totalDays) / 7) * 7;
+
+      const cells = [];
+      for (let i = 0; i < totalCells; i++) {
+        const cur = new Date(year, month, 1 - startOffset + i);
+        cells.push({
+          date: formatDate(cur),
+          dayNum: cur.getDate(),
+          dow: cur.getDay(),
+          inMonth: cur.getMonth() === month
+        });
+      }
+      return { year, month: month + 1, cells };
+    }
+
+    function getDayLabel(dateStr) {
+      const d = parseDate(dateStr);
+      return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS_KO[d.getDay()]})`;
+    }
+
+    function isDateInRange(dateStr, startDate, endDate) {
+      const end = endDate && endDate >= startDate ? endDate : startDate;
+      return dateStr >= startDate && dateStr <= end;
+    }
+
+    function generateId() {
+      return `ev_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function isRestrictedReasonType(type) {
+      return RESTRICTED_REASON_TYPES.includes(String(type || ''));
+    }
+
+    function getDeptMeta(deptId) {
+      if (!deptId) return UNASSIGNED_DEPT;
+      const found = DEPTS.find(d => d.id === deptId);
+      return found || UNASSIGNED_DEPT;
+    }
+
+    function getTypeBadgeClass(type) {
+      return TYPE_BADGE_MAP[type] || TYPE_BADGE_MAP['기타'];
+    }
+
+    function safeCreateIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (err) {
+        console.warn('아이콘 렌더링 건너뜀:', err);
+      }
+    }
+
+    function showToast(message, tone = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+        warning: 'bg-amber-500 text-white border-amber-600',
+        info: 'bg-slate-900 text-white border-slate-800'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-octagon',
+        warning: 'alert-triangle',
+        info: 'info'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold transition-all duration-200 ${styles[tone] || styles.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[tone] || icons.info}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      safeCreateIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 220);
+      }, 3000);
+    }
+
+    function openConfirm(title, message, onConfirm, okLabel = '확인') {
+      const modal = document.getElementById('confirm-modal');
+      const titleEl = document.getElementById('confirm-title');
+      const msgEl = document.getElementById('confirm-message');
+      const okBtn = document.getElementById('confirm-ok-btn');
+      if (!modal || !titleEl || !msgEl || !okBtn) return;
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = okLabel;
+      confirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('confirm-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    function executeConfirm() {
+      const fn = confirmCallback;
+      closeConfirm();
+      if (typeof fn === 'function') fn();
+    }
+
+    // =========================================================================
+    // 4. 데이터 정규화, 샘플 데이터, 권한 확인 및 저장소 브리지
+    // =========================================================================
+    function normalizeEvent(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+
+      const name = String(raw.name || '').trim();
+      const startDate = String(raw.startDate || '').trim();
+      if (!name || !startDate) return null;
+
+      const rawDept = String(raw.dept || '').trim();
+      const dept = DEPTS.some(d => d.id === rawDept) ? rawDept : '';
+
+      const rawType = String(raw.type || '출장').trim();
+      const type = EVENT_TYPES.includes(rawType) ? rawType : '기타';
+
+      let endDate = String(raw.endDate || startDate).trim();
+      if (!endDate || endDate < startDate) endDate = startDate;
+
+      const time = String(raw.time || '종일').trim() || '종일';
+      const reason = isRestrictedReasonType(type) ? '' : String(raw.reason || '').trim();
+
+      const subs = {};
+      if (raw.subs && typeof raw.subs === 'object') {
+        Object.keys(raw.subs).forEach((k) => {
+          const p = Number(k);
+          const teacher = String(raw.subs[k] || '').trim();
+          if (Number.isInteger(p) && p >= 1 && p <= MAX_PERIOD && teacher) {
+            subs[String(p)] = teacher;
+          }
+        });
+      }
+
+      const periodSet = new Set();
+      if (Array.isArray(raw.subPeriods)) {
+        raw.subPeriods.forEach((v) => {
+          const p = Number(v);
+          if (Number.isInteger(p) && p >= 1 && p <= MAX_PERIOD) {
+            periodSet.add(p);
+          }
+        });
+      }
+      Object.keys(subs).forEach((k) => periodSet.add(Number(k)));
+
+      const subPeriods = Array.from(periodSet).sort((a, b) => a - b);
+      const needsSub = Boolean(raw.needsSub || subPeriods.length > 0) && subPeriods.length > 0;
+
+      return {
+        id: String(raw.id || generateId()),
+        dept,
+        name,
+        type,
+        startDate,
+        endDate,
+        time,
+        reason,
+        needsSub,
+        subPeriods: needsSub ? subPeriods : [],
+        subs: needsSub ? subs : {}
+      };
+    }
+
+    function createSampleEvents() {
+      const today = formatDate(new Date());
+      const tomorrow = addDays(today, 1);
+      const weekDates = getWeekDates(today);
+      const mon = weekDates[0];
+      const wed = weekDates[2];
+      const thu = weekDates[3];
+
+      return [
+        {
+          id: 'sample_1',
+          dept: '3',
+          name: '김민수',
+          type: '출장',
+          startDate: today,
+          endDate: today,
+          time: '종일',
+          reason: '교육지원청 교육과정 협의회',
+          needsSub: true,
+          subPeriods: [1, 2, 3, 4],
+          subs: { '1': '박지은', '2': '박지은', '3': '이현우' }
+        },
+        {
+          id: 'sample_2',
+          dept: '5',
+          name: '이서연',
+          type: '연수',
+          startDate: today,
+          endDate: tomorrow,
+          time: '오후 (13:30~16:30)',
+          reason: '디지털 선도학교 역량 강화 직무연수',
+          needsSub: true,
+          subPeriods: [5, 6],
+          subs: { '5': '최준호' }
+        },
+        {
+          id: 'sample_3',
+          dept: '1',
+          name: '정하늘',
+          type: '병가',
+          startDate: today,
+          endDate: today,
+          time: '종일',
+          reason: '',
+          needsSub: true,
+          subPeriods: [1, 2, 3],
+          subs: { '1': '강수빈', '2': '강수빈', '3': '윤도현' }
+        },
+        {
+          id: 'sample_4',
+          dept: '전담',
+          name: '오지훈',
+          type: '연가',
+          startDate: wed,
+          endDate: wed,
+          time: '오전',
+          reason: '',
+          needsSub: true,
+          subPeriods: [1, 2],
+          subs: {}
+        },
+        {
+          id: 'sample_5',
+          dept: '보건',
+          name: '한예진',
+          type: '출장',
+          startDate: thu,
+          endDate: thu,
+          time: '오후',
+          reason: '학생 건강검진 운영 협의',
+          needsSub: false,
+          subPeriods: [],
+          subs: {}
+        },
+        {
+          id: 'sample_6',
+          dept: '',
+          name: '송태양',
+          type: '공가',
+          startDate: mon,
+          endDate: mon,
+          time: '종일',
+          reason: '관외 학교 안전 점검 지원',
+          needsSub: false,
+          subPeriods: [],
+          subs: {}
+        }
+      ].map(normalizeEvent).filter(Boolean);
+    }
+
+    function isAdmin() {
+      return state.authRole === 'admin';
+    }
+
+    function ensureAdmin(customMsg) {
+      if (!isAdmin()) {
+        showToast(customMsg || '교무(관리자) 계정으로 로그인해야 이용할 수 있습니다.', 'warning');
+        return false;
+      }
+      return true;
+    }
+
+    function isUsingFirestore() {
+      return Boolean(firebaseBridge && (state.authMode === 'firebase-role' || state.authMode === 'preview-firestore'));
+    }
+
+    // 클라우드(Firestore) 우선 저장 + 체험 메모리 폴백
+    async function persistUpsertEvent(payload, options = {}) {
+      const { isEdit = false, preserveSubs = false } = options;
+      if (isUsingFirestore()) {
+        await firebaseBridge.upsertEvent(payload, { isEdit, preserveSubs });
+        return;
+      }
+
+      const idx = state.events.findIndex(item => item.id === payload.id);
+      if (idx >= 0) {
+        const nextEv = preserveSubs
+          ? { ...payload, subs: { ...(state.events[idx].subs || {}) } }
+          : payload;
+        state.events[idx] = nextEv;
+      } else {
+        state.events.push(preserveSubs ? { ...payload, subs: {} } : payload);
+      }
+    }
+
+    async function persistUpdateSingleSub(eventId, period, teacher) {
+      if (isUsingFirestore()) {
+        await firebaseBridge.updateSingleSub(eventId, period, teacher);
+        return;
+      }
+
+      const ev = state.events.find(item => item.id === eventId);
+      if (!ev) return;
+      if (!ev.subs || typeof ev.subs !== 'object') ev.subs = {};
+      if (teacher) ev.subs[String(period)] = teacher;
+      else delete ev.subs[String(period)];
+    }
+
+    async function persistDeleteEvent(eventId) {
+      if (isUsingFirestore()) {
+        await firebaseBridge.deleteEvent(eventId);
+        return;
+      }
+      state.events = state.events.filter(item => item.id !== eventId);
+    }
+
+    async function persistReplaceAllEvents(nextList) {
+      if (isUsingFirestore()) {
+        await firebaseBridge.replaceAllEvents(nextList);
+        return;
+      }
+      state.events = nextList;
+    }
+
+    // =========================================================================
+    // 5. 필터링 및 보결 요약 계산
+    // =========================================================================
+    function getEventSubStats(ev) {
+      if (!ev.needsSub || !Array.isArray(ev.subPeriods) || ev.subPeriods.length === 0) {
+        return { total: 0, assigned: 0, unassigned: 0 };
+      }
+      const total = ev.subPeriods.length;
+      let assigned = 0;
+      ev.subPeriods.forEach((p) => {
+        if (ev.subs && String(ev.subs[String(p)] || '').trim() !== '') {
+          assigned += 1;
+        }
+      });
+      return { total, assigned, unassigned: total - assigned };
+    }
+
+    function getFilteredEvents() {
+      return state.events.filter((ev) => {
+        if (state.filterDept === '__NONE__') {
+          if (ev.dept !== '') return false;
+        } else if (state.filterDept !== 'ALL') {
+          if (ev.dept !== state.filterDept) return false;
+        }
+
+        if (state.filterType !== 'ALL' && ev.type !== state.filterType) {
+          return false;
+        }
+
+        if (state.filterUnassignedOnly) {
+          const stats = getEventSubStats(ev);
+          if (stats.unassigned <= 0) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function sortEvents(list) {
+      const deptOrder = new Map(DEPTS.map((d, idx) => [d.id, idx]));
+      return list.slice().sort((a, b) => {
+        const oa = deptOrder.has(a.dept) ? deptOrder.get(a.dept) : 99;
+        const ob = deptOrder.has(b.dept) ? deptOrder.get(b.dept) : 99;
+        if (oa !== ob) return oa - ob;
+        return a.name.localeCompare(b.name, 'ko');
+      });
+    }
+
+    function getEventsForDate(dateStr, sourceList = null) {
+      const list = sourceList || getFilteredEvents();
+      return sortEvents(list.filter(ev => isDateInRange(dateStr, ev.startDate, ev.endDate)));
+    }
+
+    function setView(view) {
+      if (!['daily', 'weekly', 'monthly'].includes(view)) return;
+      state.view = view;
+      editingSubTarget = null;
+      render();
+    }
+
+    function navigatePeriod(step) {
+      const d = parseDate(state.selectedDate);
+      if (state.view === 'daily') {
+        d.setDate(d.getDate() + step);
+      } else if (state.view === 'weekly') {
+        d.setDate(d.getDate() + (step * 7));
+      } else {
+        d.setDate(1);
+        d.setMonth(d.getMonth() + step);
+      }
+      state.selectedDate = formatDate(d);
+      editingSubTarget = null;
+      render();
+    }
+
+    function goToday() {
+      state.selectedDate = formatDate(new Date());
+      editingSubTarget = null;
+      render();
+    }
+
+    function selectDateAndOpenDaily(dateStr) {
+      state.selectedDate = dateStr;
+      state.view = 'daily';
+      editingSubTarget = null;
+      render();
+    }
+
+    function applyFilters() {
+      const deptEl = document.getElementById('filter-dept');
+      const typeEl = document.getElementById('filter-type');
+      state.filterDept = deptEl ? deptEl.value : 'ALL';
+      state.filterType = typeEl ? typeEl.value : 'ALL';
+      editingSubTarget = null;
+      render();
+    }
+
+    function toggleUnassignedOnly() {
+      state.filterUnassignedOnly = !state.filterUnassignedOnly;
+      editingSubTarget = null;
+      render();
+    }
+
+    function resetFilters() {
+      state.filterDept = 'ALL';
+      state.filterType = 'ALL';
+      state.filterUnassignedOnly = false;
+      const deptEl = document.getElementById('filter-dept');
+      const typeEl = document.getElementById('filter-type');
+      if (deptEl) deptEl.value = 'ALL';
+      if (typeEl) typeEl.value = 'ALL';
+      editingSubTarget = null;
+      render();
+    }
+
+    function getCurrentPeriodLabel() {
+      const d = parseDate(state.selectedDate);
+      if (state.view === 'daily') {
+        return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS_KO[d.getDay()]})`;
+      }
+      if (state.view === 'weekly') {
+        const week = getWeekDates(state.selectedDate);
+        const start = parseDate(week[0]);
+        const end = parseDate(week[4]);
+        return `${start.getFullYear()}.${start.getMonth() + 1}.${start.getDate()} ~ ${end.getMonth() + 1}.${end.getDate()}`;
+      }
+      return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+    }
+
+    function getActiveFilterSummary() {
+      const parts = [];
+      if (state.filterDept === '__NONE__') parts.push('학년/학급: 미지정');
+      else if (state.filterDept !== 'ALL') parts.push(`학년/학급: ${getDeptMeta(state.filterDept).label}`);
+      if (state.filterType !== 'ALL') parts.push(`유형: ${state.filterType}`);
+      if (state.filterUnassignedOnly) parts.push('미배정 보결만');
+      return parts.length > 0 ? parts.join(' · ') : '전체';
+    }
+
+    // =========================================================================
+    // 6. 초기화 및 Firebase 브리지 연결
+    // =========================================================================
+    function initUI() {
+      // 모달 배경 클릭 닫기 및 ESC 닫기 연결 (로그인 게이트는 배경 클릭 닫기 제외)
+      const modalCloseMap = [
+        ['event-modal', closeEventModal],
+        ['stats-modal', closeStatsModal],
+        ['data-modal', closeDataModal],
+        ['firebase-guide-modal', closeFirebaseGuideModal],
+        ['print-fallback-modal', closePrintFallbackModal],
+        ['confirm-modal', closeConfirm]
+      ];
+
+      modalCloseMap.forEach(([id, closeFn]) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('click', (e) => {
+            if (e.target === el) closeFn();
+          });
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (editingSubTarget) {
+            editingSubTarget = null;
+            render();
+            return;
+          }
+          for (const [id, closeFn] of modalCloseMap.slice().reverse()) {
+            const el = document.getElementById(id);
+            if (el && !el.classList.contains('hidden')) {
+              closeFn();
+              return;
+            }
+          }
+        }
+      });
+
+      // 이벤트 위임으로 메인 영역의 동적 버튼 클릭 처리 (따옴표 충돌 방지)
+      const mainEl = document.getElementById('main-content');
+      if (mainEl) {
+        mainEl.addEventListener('click', handleMainContentClick);
+      }
+
+      // Ctrl+P 등 단축키 인쇄 시에도 인쇄 헤더와 용지 방향을 최신 상태로 유지
+      window.addEventListener('beforeprint', prepareForPrint);
+
+      render();
+      if (window.SchoolFirebase) {
+        connectFirebaseBridge(window.SchoolFirebase);
+      } else {
+        // 모듈 로딩이 차단된 오프라인 환경 폴백
+        setTimeout(() => {
+          if (!firebaseBridge) {
+            state.authMode = 'demo-memory';
+            state.syncStatus = 'demo';
+            state.events = createSampleEvents();
+            openAuthGateModal();
+            render();
+          }
+        }, 2800);
+      }
+    }
+
+    window.onSchoolFirebaseReady = function (bridge) {
+      connectFirebaseBridge(bridge);
+    };
+
+    function connectFirebaseBridge(bridge) {
+      if (firebaseBridge) return;
+      firebaseBridge = bridge;
+      state.authMode = bridge.mode;
+      state.syncStatus = bridge.mode === 'firebase-role' ? 'live' : 'demo';
+
+      if (bridge.mode === 'demo-memory') {
+        state.events = createSampleEvents();
+        openAuthGateModal();
+        render();
+        return;
+      }
+
+      bridge.init({
+        onAuthReady: (session) => {
+          state.authUid = session.uid || '';
+          state.authEmail = session.email || '';
+
+          if (bridge.mode === 'firebase-role') {
+            if (session.role) {
+              state.authRole = session.role;
+              state.syncStatus = 'live';
+              state.isLoadingEvents = true;
+              closeAuthGateModal();
+              render();
+              bridge.subscribeEvents(handleSnapshotEvents, handleSnapshotError);
+            } else {
+              state.authRole = null;
+              state.events = [];
+              state.isLoadingEvents = false;
+              bridge.unsubscribeEvents();
+              openAuthGateModal();
+              render();
+            }
+          } else if (bridge.mode === 'preview-firestore') {
+            state.syncStatus = 'live';
+            if (!state.authRole) {
+              openAuthGateModal();
+            }
+            render();
+            bridge.subscribeEvents(handleSnapshotEvents, handleSnapshotError);
+          }
+        },
+        onAuthError: (err) => {
+          console.error('Firebase 인증 초기화 오류:', err);
+          state.authMode = 'demo-memory';
+          state.syncStatus = 'demo';
+          state.events = createSampleEvents();
+          openAuthGateModal();
+          render();
+          showToast('실시간 DB 연결에 실패하여 체험 모드로 전환했습니다.', 'warning');
+        }
+      });
+    }
+
+    function handleSnapshotEvents(docs) {
+      const normalized = docs.map(normalizeEvent).filter(Boolean);
+      state.isLoadingEvents = false;
+
+      // 미리보기(체험) 모드에서 최초 빈 DB일 경우 샘플 데이터 1회 자동 채움
+      if (state.authMode === 'preview-firestore' && normalized.length === 0 && !hasSeededPreview) {
+        hasSeededPreview = true;
+        const samples = createSampleEvents();
+        persistReplaceAllEvents(samples).catch((err) => {
+          console.warn('샘플 시드 실패:', err);
+          state.events = samples;
+          render();
+        });
+        return;
+      }
+
+      hasSeededPreview = true;
+
+      // 인라인 입력 중이라면 작성 중인 텍스트 보존
+      let draftInlineValue = null;
+      if (editingSubTarget) {
+        const inputEl = document.getElementById('inline-sub-input');
+        if (inputEl) draftInlineValue = inputEl.value;
+      }
+
+      state.events = normalized;
+
+      const dataCountEl = document.getElementById('data-count-info');
+      if (dataCountEl) dataCountEl.textContent = `${state.events.length}건`;
+
+      render();
+
+      if (editingSubTarget && draftInlineValue !== null) {
+        const restored = document.getElementById('inline-sub-input');
+        if (restored) restored.value = draftInlineValue;
+      }
+    }
+
+    function handleSnapshotError(err) {
+      console.error('Firestore 실시간 구독 오류:', err);
+      state.isLoadingEvents = false;
+      if (state.authMode === 'preview-firestore') {
+        state.authMode = 'demo-memory';
+        state.syncStatus = 'demo';
+        if (state.events.length === 0) state.events = createSampleEvents();
+        showToast('샌드박스 DB 권한 제한으로 메모리 체험 모드로 전환했습니다.', 'warning');
+      } else {
+        state.syncStatus = 'error';
+        showToast('실시간 데이터 동기화에 실패했습니다. 보안 규칙을 확인해 주세요.', 'error');
+      }
+      render();
+    }
+
+    function handleMainContentClick(e) {
+      const actionEl = e.target.closest('[data-action]');
+      if (!actionEl) return;
+
+      const action = actionEl.getAttribute('data-action');
+      if (action === 'edit-event') {
+        e.stopPropagation();
+        const evId = actionEl.getAttribute('data-event-id');
+        if (evId) openEventModal(evId);
+      } else if (action === 'new-event-slot') {
+        e.stopPropagation();
+        const dateStr = actionEl.getAttribute('data-date') || state.selectedDate;
+        const deptId = actionEl.getAttribute('data-dept');
+        openEventModal(null, { date: dateStr, dept: deptId === null ? '' : deptId });
+      } else if (action === 'open-daily') {
+        const dateStr = actionEl.getAttribute('data-date');
+        if (dateStr) selectDateAndOpenDaily(dateStr);
+      } else if (action === 'start-inline-sub') {
+        e.stopPropagation();
+        if (!ensureAdmin('보결 교사 배정·수정은 교무 계정 전용입니다.')) return;
+        const evId = actionEl.getAttribute('data-event-id');
+        const period = Number(actionEl.getAttribute('data-period'));
+        if (evId && Number.isInteger(period)) {
+          startInlineSubEdit(evId, period);
+        }
+      } else if (action === 'save-inline-sub') {
+        e.stopPropagation();
+        if (!ensureAdmin()) return;
+        saveInlineSubEdit();
+      } else if (action === 'clear-inline-sub') {
+        e.stopPropagation();
+        if (!ensureAdmin()) return;
+        saveInlineSubEdit(true);
+      } else if (action === 'cancel-inline-sub') {
+        e.stopPropagation();
+        editingSubTarget = null;
+        render();
+      }
+    }
+
+    // =========================================================================
+    // 7. 전체 렌더링 (헤더 상태 + 보기별 렌더링)
+    // =========================================================================
+    function render() {
+      updateHeaderControls();
+      const mainEl = document.getElementById('main-content');
+      if (!mainEl) return;
+
+      if (state.isLoadingEvents || (state.authMode === 'connecting' && !state.authRole)) {
+        mainEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm">
+            <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-3"></div>
+            <p class="text-sm font-semibold text-slate-700">일정을 불러오는 중입니다...</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.view === 'daily') {
+        mainEl.innerHTML = renderDailyView();
+      } else if (state.view === 'weekly') {
+        mainEl.innerHTML = renderWeeklyView();
+      } else {
+        mainEl.innerHTML = renderMonthlyView();
+      }
+
+      safeCreateIcons();
+
+      // 인라인 보결 입력창이 열린 상태라면 포커스 이동
+      if (editingSubTarget) {
+        const inputEl = document.getElementById('inline-sub-input');
+        if (inputEl) {
+          inputEl.focus();
+          inputEl.select();
+          inputEl.onkeydown = (ev) => {
+            if (ev.key === 'Enter') {
+              ev.preventDefault();
+              saveInlineSubEdit();
+            } else if (ev.key === 'Escape') {
+              ev.preventDefault();
+              editingSubTarget = null;
+              render();
+            }
+          };
+        }
+      }
+    }
+
+    function updateHeaderControls() {
+      const roleBadge = document.getElementById('role-status-badge');
+      const roleLabel = document.getElementById('role-status-label');
+      const dataBtn = document.getElementById('data-mgmt-btn');
+      const guideBtn = document.getElementById('firebase-guide-btn');
+      const syncBadge = document.getElementById('sync-status-badge');
+      const dateLabelEl = document.getElementById('current-date-label');
+      const unassignedBtn = document.getElementById('filter-unassigned-btn');
+      const resetBtn = document.getElementById('filter-reset-btn');
+
+      if (roleBadge && roleLabel) {
+        if (state.authRole) {
+          roleBadge.classList.remove('hidden');
+          roleLabel.textContent = ROLE_LABELS[state.authRole] || state.authRole;
+          roleBadge.className = state.authRole === 'admin'
+            ? 'inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl border bg-indigo-50 text-indigo-700 border-indigo-200'
+            : 'inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-xl border bg-blue-50 text-blue-700 border-blue-200';
+        } else {
+          roleBadge.classList.add('hidden');
+        }
+      }
+
+      if (dataBtn) {
+        dataBtn.classList.toggle('hidden', state.authRole !== 'admin');
+      }
+      if (guideBtn) {
+        const showGuide = state.authRole === 'admin' || state.authMode !== 'firebase-role';
+        guideBtn.classList.toggle('hidden', !showGuide);
+      }
+
+      if (syncBadge) {
+        if (state.authMode === 'firebase-role' && state.syncStatus === 'live') {
+          syncBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl border bg-emerald-50 text-emerald-700 border-emerald-200';
+          syncBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>실시간 공유</span>';
+        } else if (state.authMode === 'preview-firestore') {
+          syncBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl border bg-amber-50 text-amber-700 border-amber-200';
+          syncBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>체험(실시간DB)</span>';
+        } else if (state.syncStatus === 'error') {
+          syncBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl border bg-rose-50 text-rose-700 border-rose-200';
+          syncBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>연결 오류</span>';
+        } else if (state.authMode === 'demo-memory') {
+          syncBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl border bg-amber-50 text-amber-700 border-amber-200';
+          syncBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>체험(메모리)</span>';
+        } else {
+          syncBadge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl border bg-slate-50 text-slate-600 border-slate-200';
+          syncBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-400"></span><span>연결 확인 중</span>';
+        }
+      }
+
+      ['daily', 'weekly', 'monthly'].forEach((v) => {
+        const btn = document.getElementById(`view-btn-${v}`);
+        if (!btn) return;
+        if (state.view === v) {
+          btn.className = 'px-3 py-1.5 text-xs font-bold rounded-lg transition bg-white text-indigo-700 shadow-sm';
+        } else {
+          btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900';
+        }
+      });
+
+      if (dateLabelEl) {
+        dateLabelEl.textContent = getCurrentPeriodLabel();
+      }
+
+      if (unassignedBtn) {
+        if (state.filterUnassignedOnly) {
+          unassignedBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold rounded-xl border border-rose-300 bg-rose-50 text-rose-700 transition';
+        } else {
+          unassignedBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 transition';
+        }
+      }
+
+      if (resetBtn) {
+        const hasFilter = state.filterDept !== 'ALL' || state.filterType !== 'ALL' || state.filterUnassignedOnly;
+        resetBtn.classList.toggle('hidden', !hasFilter);
+      }
+    }
+
+    // =========================================================================
+    // 8. 일간 보기 렌더링 (요약 카드 + 교시별 보결 인라인 배정)
+    // =========================================================================
+    function renderDailyView() {
+      const todayEvents = getEventsForDate(state.selectedDate);
+      let totalSubPeriods = 0;
+      let assignedPeriods = 0;
+      let unassignedPeriods = 0;
+
+      todayEvents.forEach((ev) => {
+        const st = getEventSubStats(ev);
+        totalSubPeriods += st.total;
+        assignedPeriods += st.assigned;
+        unassignedPeriods += st.unassigned;
+      });
+
+      const summaryHtml = `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+            <div class="text-xs font-medium text-slate-500">출장·복무 인원</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-extrabold text-slate-900">${todayEvents.length}</span>
+              <span class="text-xs font-semibold text-slate-500">건</span>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+            <div class="text-xs font-medium text-slate-500">보결 필요 교시</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-extrabold text-indigo-700">${totalSubPeriods}</span>
+              <span class="text-xs font-semibold text-slate-500">교시</span>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm print-card">
+            <div class="text-xs font-medium text-emerald-700">배정 완료</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-extrabold text-emerald-700">${assignedPeriods}</span>
+              <span class="text-xs font-semibold text-emerald-600">교시</span>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border ${unassignedPeriods > 0 ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} p-4 shadow-sm print-card">
+            <div class="text-xs font-medium ${unassignedPeriods > 0 ? 'text-rose-700' : 'text-slate-500'}">미배정</div>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-extrabold ${unassignedPeriods > 0 ? 'text-rose-700' : 'text-slate-700'}">${unassignedPeriods}</span>
+              <span class="text-xs font-semibold ${unassignedPeriods > 0 ? 'text-rose-600' : 'text-slate-500'}">교시</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (todayEvents.length === 0) {
+        return `
+          ${summaryHtml}
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 sm:p-14 text-center print-card">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
+              <i data-lucide="calendar-x" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-bold text-slate-700">등록된 일정이 없습니다.</p>
+            <p class="text-xs text-slate-500 mt-1">조건에 맞는 출장·연수·복무 일정이 없습니다.</p>
+            <button type="button" data-action="new-event-slot" data-date="${escapeHtml(state.selectedDate)}" data-dept="" class="no-print mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>이 날짜에 일정 등록</span>
+            </button>
+          </div>
+        `;
+      }
+
+      const cardsHtml = todayEvents.map((ev) => {
+        const deptMeta = getDeptMeta(ev.dept);
+        const typeBadge = getTypeBadgeClass(ev.type);
+        const restricted = isRestrictedReasonType(ev.type);
+        const subStats = getEventSubStats(ev);
+        const isMultiDay = ev.endDate && ev.endDate > ev.startDate;
+        const rangeLabel = isMultiDay ? `${getDayLabel(ev.startDate)} ~ ${getDayLabel(ev.endDate)}` : '';
+
+        let periodsHtml = '';
+        if (ev.needsSub && ev.subPeriods.length > 0) {
+          periodsHtml = ev.subPeriods.map((p) => {
+            const teacher = ev.subs && ev.subs[String(p)] ? String(ev.subs[String(p)]).trim() : '';
+            const isEditing = editingSubTarget && editingSubTarget.eventId === ev.id && editingSubTarget.period === p;
+
+            if (isEditing && isAdmin()) {
+              return `
+                <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border-2 border-indigo-500 bg-indigo-50/70">
+                  <span class="text-xs font-bold text-indigo-800 shrink-0">${p}교시</span>
+                  <input type="text" id="inline-sub-input" value="${escapeHtml(teacher)}" maxlength="20" placeholder="성명"
+                    class="flex-1 min-w-0 px-2 py-1 text-xs bg-white border border-indigo-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                  <button type="button" data-action="save-inline-sub" class="px-2 py-1 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shrink-0">저장</button>
+                  ${teacher ? '<button type="button" data-action="clear-inline-sub" class="px-1.5 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg shrink-0" title="미배정으로 변경">해제</button>' : ''}
+                  <button type="button" data-action="cancel-inline-sub" class="px-1.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200 rounded-lg shrink-0" title="취소">✕</button>
+                </div>
+              `;
+            }
+
+            if (teacher) {
+              return isAdmin()
+                ? `
+                  <button type="button" data-action="start-inline-sub" data-event-id="${escapeHtml(ev.id)}" data-period="${p}" title="클릭하여 보결 교사 수정 (교무 입력)"
+                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-left transition">
+                    <span class="text-xs font-bold text-emerald-800">${p}교시</span>
+                    <span class="text-xs font-semibold text-emerald-900 truncate">${escapeHtml(teacher)}</span>
+                  </button>
+                `
+                : `
+                  <div title="보결 교사 수정은 교무 계정 전용입니다"
+                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/50 text-left">
+                    <span class="text-xs font-bold text-emerald-800">${p}교시</span>
+                    <span class="text-xs font-semibold text-emerald-900 truncate">${escapeHtml(teacher)}</span>
+                  </div>
+                `;
+            }
+
+            return isAdmin()
+              ? `
+                <button type="button" data-action="start-inline-sub" data-event-id="${escapeHtml(ev.id)}" data-period="${p}" title="클릭하여 보결 교사 배정 (교무 입력)"
+                  class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/70 hover:bg-rose-100/80 text-left transition">
+                  <span class="text-xs font-bold text-rose-700">${p}교시</span>
+                  <span class="text-xs font-semibold text-rose-600">미배정 (교무 입력)</span>
+                </button>
+              `
+              : `
+                <div title="보결 교사 배정은 교무 계정 전용입니다"
+                  class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-dashed border-rose-200 bg-rose-50/50 text-left">
+                  <span class="text-xs font-bold text-rose-700">${p}교시</span>
+                  <span class="text-xs font-semibold text-rose-500">미배정 (교무 배정 대기)</span>
+                </div>
+              `;
+          }).join('');
+        }
+
+        const reasonHtml = restricted
+          ? '<span class="inline-flex items-center gap-1 text-xs font-medium text-rose-600"><i data-lucide="lock" class="w-3 h-3"></i>비공개</span>'
+          : (ev.reason ? `<span class="text-xs text-slate-600">${escapeHtml(ev.reason)}</span>` : '<span class="text-xs text-slate-400">사유 미기재</span>');
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
+            <div class="p-4 sm:p-5 flex flex-col gap-3">
+              <div class="flex flex-wrap items-start justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${deptMeta.badge}">${escapeHtml(deptMeta.label)}</span>
+                  <span class="text-base font-extrabold text-slate-900">${escapeHtml(ev.name)}</span>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${typeBadge}">${escapeHtml(ev.type)}</span>
+                  <span class="text-xs font-medium text-slate-500">${escapeHtml(ev.time || '종일')}</span>
+                  ${rangeLabel ? `<span class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200/70">${escapeHtml(rangeLabel)}</span>` : ''}
+                </div>
+
+                <div class="flex items-center gap-2">
+                  ${subStats.total > 0 ? `
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${subStats.unassigned > 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">
+                      ${subStats.unassigned > 0 ? `미배정 ${subStats.unassigned}/${subStats.total}` : `배정 완료 ${subStats.assigned}/${subStats.total}`}
+                    </span>
+                  ` : '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200">보결 없음</span>'}
+
+                  <button type="button" data-action="edit-event" data-event-id="${escapeHtml(ev.id)}" class="no-print inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    <span>수정</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2">
+                <span class="text-[11px] font-bold text-slate-500 shrink-0">사유/장소</span>
+                <div class="min-w-0 break-words">${reasonHtml}</div>
+              </div>
+
+              ${ev.needsSub && ev.subPeriods.length > 0 ? `
+                <div class="pt-1 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                      <i data-lucide="users" class="w-3.5 h-3.5 text-indigo-600"></i>
+                      <span>교시별 보결 배정 현황</span>
+                    </div>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">교무 입력</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    ${periodsHtml}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      return `${summaryHtml}<div class="space-y-3.5">${cardsHtml}</div>`;
+    }
+
+    function startInlineSubEdit(eventId, period) {
+      if (!ensureAdmin()) return;
+      editingSubTarget = { eventId, period };
+      render();
+    }
+
+    async function saveInlineSubEdit(forceClear = false) {
+      if (!ensureAdmin()) return;
+      if (!editingSubTarget) return;
+      const { eventId, period } = editingSubTarget;
+      const ev = state.events.find(item => item.id === eventId);
+      if (!ev) {
+        editingSubTarget = null;
+        render();
+        return;
+      }
+
+      const inputEl = document.getElementById('inline-sub-input');
+      const teacher = forceClear ? '' : String(inputEl ? inputEl.value : '').trim();
+
+      try {
+        await persistUpdateSingleSub(eventId, period, teacher);
+        editingSubTarget = null;
+        render();
+        showToast(teacher ? `${ev.name} 선생님 ${period}교시 보결(${teacher})이 저장되었습니다.` : `${ev.name} 선생님 ${period}교시를 미배정으로 변경했습니다.`, 'success');
+      } catch (err) {
+        console.error('보결 저장 오류:', err);
+        showToast('보결 배정을 저장하지 못했습니다. 권한 및 연결 상태를 확인해 주세요.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 9. 주간 보기 렌더링 (월~금 × 학년/학급 매트릭스)
+    // =========================================================================
+    function renderWeeklyView() {
+      const weekDates = getWeekDates(state.selectedDate);
+      const todayStr = formatDate(new Date());
+      const filtered = getFilteredEvents();
+
+      const rowsToDisplay = DEPTS.concat([UNASSIGNED_DEPT]).filter((dept) => {
+        if (state.filterDept === 'ALL') return true;
+        if (state.filterDept === '__NONE__') return dept.id === '';
+        return dept.id === state.filterDept;
+      });
+
+      const headerCols = weekDates.map((dStr) => {
+        const d = parseDate(dStr);
+        const isToday = dStr === todayStr;
+        return `
+          <th class="px-2 py-2.5 text-center border-b border-l border-slate-200 min-w-[145px] ${isToday ? 'bg-indigo-50/90 text-indigo-800' : 'bg-slate-50 text-slate-700'}">
+            <button type="button" data-action="open-daily" data-date="${escapeHtml(dStr)}" class="inline-flex items-center gap-1 font-bold text-xs hover:underline">
+              <span>${d.getMonth() + 1}/${d.getDate()} (${WEEKDAYS_KO[d.getDay()]})</span>
+              ${isToday ? '<span class="no-print px-1.5 py-0.5 text-[10px] rounded-full bg-indigo-600 text-white">오늘</span>' : ''}
+            </button>
+          </th>
+        `;
+      }).join('');
+
+      const bodyRows = rowsToDisplay.map((dept) => {
+        const cells = weekDates.map((dStr) => {
+          const isToday = dStr === todayStr;
+          const cellEvents = sortEvents(
+            filtered.filter(ev => ev.dept === dept.id && isDateInRange(dStr, ev.startDate, ev.endDate))
+          );
+
+          const itemsHtml = cellEvents.map((ev) => {
+            const st = getEventSubStats(ev);
+            const typeBadge = getTypeBadgeClass(ev.type);
+            let subMini = '';
+            if (st.total > 0) {
+              subMini = st.unassigned > 0
+                ? `<span class="text-[10px] font-bold text-rose-600">미배정 ${st.unassigned}/${st.total}</span>`
+                : `<span class="text-[10px] font-semibold text-emerald-700">배정 ${st.assigned}/${st.total}</span>`;
+            }
+
+            return `
+              <button type="button" data-action="edit-event" data-event-id="${escapeHtml(ev.id)}"
+                class="w-full text-left px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 shadow-sm transition">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(ev.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-bold border shrink-0 ${typeBadge}">${escapeHtml(ev.type)}</span>
+                </div>
+                <div class="flex items-center justify-between gap-1 mt-0.5 text-[10px] text-slate-500">
+                  <span class="truncate">${escapeHtml(ev.time || '종일')}</span>
+                  ${subMini}
+                </div>
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <td data-action="new-event-slot" data-date="${escapeHtml(dStr)}" data-dept="${escapeHtml(dept.id)}"
+              class="align-top p-1.5 border-b border-l border-slate-200 ${isToday ? 'bg-indigo-50/20' : 'bg-white'} hover:bg-slate-50/80 cursor-pointer transition">
+              <div class="space-y-1.5 min-h-[44px]">
+                ${itemsHtml}
+              </div>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr>
+            <th class="sticky left-0 z-10 px-2.5 py-2.5 text-center border-b border-slate-200 bg-slate-50 whitespace-nowrap w-[78px]">
+              <span class="inline-flex items-center justify-center px-2 py-1 rounded-lg text-[11px] font-bold border ${dept.badge}">${escapeHtml(dept.label)}</span>
+            </th>
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card print-unclip">
+          <div class="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 no-print">
+            <span>빈 칸을 클릭하면 해당 날짜·학년/학급으로 일정을 바로 등록할 수 있습니다.</span>
+            <span class="font-medium text-amber-700">※ 보결 교사 배정은 교무 입력</span>
+          </div>
+          <div class="overflow-x-auto print-unclip">
+            <table class="w-full border-collapse print-table">
+              <thead>
+                <tr>
+                  <th class="sticky left-0 z-20 px-2.5 py-2.5 text-center border-b border-slate-200 bg-slate-100 text-xs font-bold text-slate-700 whitespace-nowrap w-[78px]">학년/학급</th>
+                  ${headerCols}
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyRows}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. 월간 보기 렌더링 (일~토 달력, 인쇄 시 전체 항목 표시)
+    // =========================================================================
+    function renderMonthlyView() {
+      const { year, month, cells } = getMonthGridDates(state.selectedDate);
+      const todayStr = formatDate(new Date());
+      const filtered = getFilteredEvents();
+
+      const headerDays = WEEKDAYS_KO.map((w, idx) => {
+        const cls = idx === 0 ? 'text-rose-600' : (idx === 6 ? 'text-blue-600' : 'text-slate-700');
+        return `<th class="py-2 text-center text-xs font-bold bg-slate-50 border-b border-l first:border-l-0 border-slate-200 ${cls}">${w}</th>`;
+      }).join('');
+
+      let rowsHtml = '';
+      for (let i = 0; i < cells.length; i += 7) {
+        const weekSlice = cells.slice(i, i + 7);
+        const tds = weekSlice.map((cell) => {
+          const isToday = cell.date === todayStr;
+          const dayEvents = getEventsForDate(cell.date, filtered);
+          const dateNumCls = !cell.inMonth
+            ? 'text-slate-300'
+            : (cell.dow === 0 ? 'text-rose-600' : (cell.dow === 6 ? 'text-blue-600' : 'text-slate-800'));
+
+          const itemsHtml = dayEvents.map((ev, idx) => {
+            const st = getEventSubStats(ev);
+            const deptLabel = ev.dept ? getDeptMeta(ev.dept).label : '';
+            const extraHiddenCls = idx >= 3 ? 'hidden print-show-all-event' : 'flex';
+            const dotCls = st.unassigned > 0 ? 'bg-rose-500' : (st.total > 0 ? 'bg-emerald-500' : 'bg-indigo-400');
+
+            return `
+              <button type="button" data-action="edit-event" data-event-id="${escapeHtml(ev.id)}"
+                class="${extraHiddenCls} w-full items-center gap-1 px-1.5 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-indigo-50 text-left text-[10px] transition">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0 ${dotCls}"></span>
+                <span class="font-bold text-slate-800 truncate">${deptLabel ? `${escapeHtml(deptLabel)} ` : ''}${escapeHtml(ev.name)}</span>
+                <span class="text-slate-500 shrink-0">${escapeHtml(ev.type)}</span>
+              </button>
+            `;
+          }).join('');
+
+          const overflowCount = dayEvents.length - 3;
+          const moreHint = overflowCount > 0
+            ? `<div class="print-hide-overflow-hint text-[10px] font-bold text-indigo-600 px-1 pt-0.5">+${overflowCount}건 더보기</div>`
+            : '';
+
+          return `
+            <td data-action="open-daily" data-date="${escapeHtml(cell.date)}"
+              class="align-top p-1.5 border-b border-l first:border-l-0 border-slate-200 min-w-[110px] cursor-pointer hover:bg-slate-50/90 transition ${cell.inMonth ? (isToday ? 'bg-indigo-50/35' : 'bg-white') : 'bg-slate-50/60'}">
+              <div class="min-h-[96px] flex flex-col gap-1">
+                <div class="flex items-center justify-between mb-0.5">
+                  <span class="inline-flex items-center justify-center w-6 h-6 text-xs font-bold rounded-full ${isToday ? 'bg-indigo-600 text-white' : dateNumCls}">${cell.dayNum}</span>
+                </div>
+                <div class="space-y-1">${itemsHtml}${moreHint}</div>
+              </div>
+            </td>
+          `;
+        }).join('');
+
+        rowsHtml += `<tr>${tds}</tr>`;
+      }
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card print-unclip">
+          <div class="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 no-print">
+            <span><strong>${year}년 ${month}월</strong> · 날짜 칸을 클릭하면 일간 보기로 이동합니다.</span>
+            <div class="flex items-center gap-3 text-[11px]">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>미배정 있음</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>배정 완료</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>보결 없음</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto print-unclip">
+            <table class="w-full border-collapse print-table">
+              <thead><tr>${headerDays}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. 일정 등록 / 수정 모달 (병가·연가 제한 + 보결 교무 입력)
+    // =========================================================================
+    function renderSubPeriodsGrid(selectedPeriods = [], subsMap = {}, isTeacherEdit = false) {
+      const grid = document.getElementById('sub-periods-grid');
+      if (!grid) return;
+
+      const selectedSet = new Set(selectedPeriods.map(Number));
+      const adminAllowed = isAdmin();
+      let html = '';
+
+      for (let p = 1; p <= MAX_PERIOD; p++) {
+        const checked = selectedSet.has(p);
+        const teacherVal = subsMap[String(p)] || '';
+        const lockPeriodChk = !adminAllowed && isTeacherEdit && Boolean(teacherVal);
+        const disableTeacherInput = !adminAllowed || !checked;
+        const placeholderText = adminAllowed
+          ? '교무 입력 (비우면 미배정)'
+          : (teacherVal ? '' : '교무 계정에서 입력');
+
+        html += `
+          <div class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl border ${checked ? 'border-indigo-200' : 'border-slate-200'}">
+            <label class="inline-flex items-center gap-1.5 shrink-0 ${lockPeriodChk ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'} select-none min-w-[64px]" ${lockPeriodChk ? 'title="보결 교사가 배정된 교시는 교무에서 변경할 수 있습니다."' : ''}>
+              <input type="checkbox" id="sub-p-chk-${p}" ${checked ? 'checked' : ''} ${lockPeriodChk ? 'disabled data-locked="1"' : ''} onchange="togglePeriodInput(${p})" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-60" />
+              <span class="text-xs font-bold text-slate-700">${p}교시</span>
+            </label>
+            <input type="text" id="sub-p-teacher-${p}" value="${escapeHtml(teacherVal)}" maxlength="20" ${disableTeacherInput ? 'disabled' : ''} placeholder="${placeholderText}"
+              class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed" />
+          </div>
+        `;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    function togglePeriodInput(period) {
+      const chk = document.getElementById(`sub-p-chk-${period}`);
+      const inp = document.getElementById(`sub-p-teacher-${period}`);
+      if (!chk || !inp) return;
+      if (!isAdmin()) {
+        inp.disabled = true;
+        return;
+      }
+      inp.disabled = !chk.checked;
+      if (!chk.checked) {
+        inp.value = '';
+      }
+    }
+
+    function toggleSubSection() {
+      const needsSub = document.getElementById('ev-needs-sub');
+      const sec = document.getElementById('sub-assignment-section');
+      if (!needsSub || !sec) return;
+      sec.classList.toggle('hidden', !needsSub.checked);
+    }
+
+    function syncEndDateMin() {
+      const startEl = document.getElementById('ev-start-date');
+      const endEl = document.getElementById('ev-end-date');
+      if (!startEl || !endEl) return;
+      if (startEl.value) {
+        endEl.min = startEl.value;
+        if (!endEl.value || endEl.value < startEl.value) {
+          endEl.value = startEl.value;
+        }
+      }
+    }
+
+    function toggleReasonRestriction() {
+      const typeEl = document.getElementById('ev-type');
+      const reasonEl = document.getElementById('ev-reason');
+      const badgeEl = document.getElementById('ev-reason-lock-badge');
+      const noticeEl = document.getElementById('ev-reason-notice');
+      if (!typeEl || !reasonEl) return;
+
+      const restricted = isRestrictedReasonType(typeEl.value);
+      if (restricted) {
+        reasonEl.value = '';
+        reasonEl.disabled = true;
+        reasonEl.placeholder = `${typeEl.value}는 사유/장소를 입력하지 않습니다.`;
+        if (badgeEl) badgeEl.classList.remove('hidden');
+        if (noticeEl) noticeEl.classList.remove('hidden');
+      } else {
+        reasonEl.disabled = false;
+        reasonEl.placeholder = '예: 교육지원청 협의회, ○○초등학교 연수';
+        if (badgeEl) badgeEl.classList.add('hidden');
+        if (noticeEl) noticeEl.classList.add('hidden');
+      }
+    }
+
+    function applyBulkSubTeacher() {
+      if (!ensureAdmin('보결 교사 일괄 입력은 교무 계정 전용입니다.')) return;
+      const bulkEl = document.getElementById('sub-bulk-teacher');
+      const teacher = String(bulkEl ? bulkEl.value : '').trim();
+      let applied = 0;
+
+      for (let p = 1; p <= MAX_PERIOD; p++) {
+        const chk = document.getElementById(`sub-p-chk-${p}`);
+        const inp = document.getElementById(`sub-p-teacher-${p}`);
+        if (chk && chk.checked && inp) {
+          inp.disabled = false;
+          inp.value = teacher;
+          applied += 1;
+        }
+      }
+
+      if (applied === 0) {
+        showToast('먼저 보결이 필요한 교시를 체크해 주세요.', 'warning');
+      } else {
+        showToast(teacher ? `선택한 ${applied}개 교시에 '${teacher}' 선생님을 적용했습니다.` : `선택한 ${applied}개 교시를 미배정으로 비웠습니다.`, 'success');
+      }
+    }
+
+    function openEventModal(eventId = null, defaults = {}) {
+      const modal = document.getElementById('event-modal');
+      const titleEl = document.getElementById('event-modal-title');
+      const delBtn = document.getElementById('ev-delete-btn');
+      const bulkEl = document.getElementById('sub-bulk-teacher');
+      const bulkBtn = document.getElementById('sub-bulk-apply-btn');
+      const needsSubChk = document.getElementById('ev-needs-sub');
+      const guideText = document.getElementById('sub-role-guide-text');
+      if (!modal || !titleEl) return;
+
+      const adminAllowed = isAdmin();
+      if (bulkEl) {
+        bulkEl.value = '';
+        bulkEl.disabled = !adminAllowed;
+        bulkEl.placeholder = adminAllowed ? '보결 담당자 성명 입력' : '교무 계정 전용';
+      }
+      if (bulkBtn) bulkBtn.disabled = !adminAllowed;
+      if (needsSubChk) needsSubChk.disabled = false;
+
+      if (guideText) {
+        guideText.innerHTML = adminAllowed
+          ? '교무 권한으로 보결 교사를 배정하거나 일괄 입력할 수 있습니다.'
+          : '일반 교사는 보결이 필요한 <strong>교시만 체크</strong>해 저장하세요. 보결 교사 배정·수정은 <strong>교무 계정</strong> 전용입니다.';
+      }
+
+      if (eventId) {
+        const ev = state.events.find(item => item.id === eventId);
+        if (!ev) return;
+        const hasAssignedSub = Object.values(ev.subs || {}).some(v => String(v || '').trim() !== '');
+        titleEl.textContent = adminAllowed ? '일정 수정' : '일정 수정 (기본 정보)';
+        document.getElementById('ev-id').value = ev.id;
+        document.getElementById('ev-dept').value = ev.dept || '';
+        document.getElementById('ev-name').value = ev.name;
+        document.getElementById('ev-type').value = ev.type;
+        document.getElementById('ev-start-date').value = ev.startDate;
+        document.getElementById('ev-end-date').value = ev.endDate || ev.startDate;
+        document.getElementById('ev-time').value = ev.time || '종일';
+        document.getElementById('ev-reason').value = isRestrictedReasonType(ev.type) ? '' : (ev.reason || '');
+        if (needsSubChk) {
+          needsSubChk.checked = Boolean(ev.needsSub);
+          if (!adminAllowed && hasAssignedSub) {
+            needsSubChk.disabled = true;
+          }
+        }
+        renderSubPeriodsGrid(ev.subPeriods || [], ev.subs || {}, !adminAllowed);
+        if (delBtn) delBtn.classList.toggle('hidden', !adminAllowed);
+      } else {
+        const initDate = defaults.date || state.selectedDate;
+        titleEl.textContent = '일정 등록';
+        document.getElementById('ev-id').value = '';
+        document.getElementById('ev-dept').value = typeof defaults.dept === 'string' ? defaults.dept : '';
+        document.getElementById('ev-name').value = '';
+        document.getElementById('ev-type').value = '출장';
+        document.getElementById('ev-start-date').value = initDate;
+        document.getElementById('ev-end-date').value = initDate;
+        document.getElementById('ev-time').value = '종일';
+        document.getElementById('ev-reason').value = '';
+        if (needsSubChk) needsSubChk.checked = false;
+        renderSubPeriodsGrid([], {}, false);
+        if (delBtn) delBtn.classList.add('hidden');
+      }
+
+      syncEndDateMin();
+      toggleReasonRestriction();
+      toggleSubSection();
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+
+      setTimeout(() => {
+        const nameEl = document.getElementById('ev-name');
+        if (nameEl) nameEl.focus();
+      }, 60);
+    }
+
+    function closeEventModal() {
+      const modal = document.getElementById('event-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveEvent(e) {
+      e.preventDefault();
+
+      const id = document.getElementById('ev-id').value.trim();
+      const existingEv = id ? state.events.find(item => item.id === id) : null;
+      const isEdit = Boolean(existingEv);
+      const adminAllowed = isAdmin();
+
+      const dept = document.getElementById('ev-dept').value;
+      const name = document.getElementById('ev-name').value.trim();
+      const type = document.getElementById('ev-type').value;
+      const startDate = document.getElementById('ev-start-date').value;
+      let endDate = document.getElementById('ev-end-date').value || startDate;
+      const time = document.getElementById('ev-time').value.trim() || '종일';
+      const reason = isRestrictedReasonType(type) ? '' : document.getElementById('ev-reason').value.trim();
+      const needsSub = document.getElementById('ev-needs-sub').checked;
+
+      if (!name) {
+        showToast('성명을 입력해 주세요.', 'warning');
+        document.getElementById('ev-name').focus();
+        return;
+      }
+      if (!startDate) {
+        showToast('시작일을 선택해 주세요.', 'warning');
+        return;
+      }
+      if (endDate < startDate) {
+        endDate = startDate;
+      }
+
+      const periodsSet = new Set();
+      let subs = {};
+
+      if (adminAllowed) {
+        if (needsSub) {
+          for (let p = 1; p <= MAX_PERIOD; p++) {
+            const chk = document.getElementById(`sub-p-chk-${p}`);
+            const inp = document.getElementById(`sub-p-teacher-${p}`);
+            if (chk && chk.checked) {
+              periodsSet.add(p);
+              const teacher = String(inp ? inp.value : '').trim();
+              if (teacher) subs[String(p)] = teacher;
+            }
+          }
+        }
+      } else {
+        // 일반 교사: 보결 교사 배정값은 변경 불가 (신규 등록 시 빈 객체, 수정 시 기존 배정 유지)
+        if (needsSub) {
+          for (let p = 1; p <= MAX_PERIOD; p++) {
+            const chk = document.getElementById(`sub-p-chk-${p}`);
+            if (chk && chk.checked) periodsSet.add(p);
+          }
+        }
+        if (isEdit && existingEv && existingEv.subs) {
+          subs = { ...existingEv.subs };
+          Object.keys(subs).forEach((k) => {
+            if (String(subs[k] || '').trim() !== '') {
+              periodsSet.add(Number(k));
+            }
+          });
+        }
+      }
+
+      const subPeriods = Array.from(periodsSet).filter(n => n >= 1 && n <= MAX_PERIOD).sort((a, b) => a - b);
+
+      const payload = normalizeEvent({
+        id: id || generateId(),
+        dept,
+        name,
+        type,
+        startDate,
+        endDate,
+        time,
+        reason,
+        needsSub: subPeriods.length > 0,
+        subPeriods,
+        subs
+      });
+
+      if (!payload) {
+        showToast('입력값을 확인해 주세요.', 'error');
+        return;
+      }
+
+      try {
+        await persistUpsertEvent(payload, { isEdit, preserveSubs: !adminAllowed });
+        closeEventModal();
+        render();
+        showToast(isEdit ? '일정을 수정했습니다.' : '새 일정을 등록했습니다.', 'success');
+      } catch (err) {
+        console.error('일정 저장 오류:', err);
+        showToast('일정 저장 중 오류가 발생했습니다. 권한 및 연결을 확인해 주세요.', 'error');
+      }
+    }
+
+    function confirmDeleteEvent() {
+      if (!ensureAdmin('일정 삭제는 교무 계정 전용입니다.')) return;
+      const id = document.getElementById('ev-id').value.trim();
+      if (!id) return;
+      const ev = state.events.find(item => item.id === id);
+      const label = ev ? `'${ev.name} (${ev.type})' 일정을` : '이 일정을';
+
+      openConfirm('일정 삭제', `${label} 정말 삭제하시겠습니까?`, async () => {
+        if (!ensureAdmin()) return;
+        try {
+          await persistDeleteEvent(id);
+          closeEventModal();
+          render();
+          showToast('일정을 삭제했습니다.', 'success');
+        } catch (err) {
+          console.error('일정 삭제 오류:', err);
+          showToast('일정 삭제 중 오류가 발생했습니다.', 'error');
+        }
+      }, '삭제');
+    }
+
+    // =========================================================================
+    // 12. 보결 누적 통계 모달
+    // =========================================================================
+    function setStatsScope(scope) {
+      if (!['all', 'month', 'week'].includes(scope)) return;
+      state.statsScope = scope;
+      renderStatsModalContent();
+    }
+
+    function openStatsModal() {
+      const modal = document.getElementById('stats-modal');
+      if (!modal) return;
+      renderStatsModalContent();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+    }
+
+    function closeStatsModal() {
+      const modal = document.getElementById('stats-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderStatsModalContent() {
+      const area = document.getElementById('stats-content-area');
+      const labelEl = document.getElementById('stats-period-label');
+      if (!area) return;
+
+      ['all', 'month', 'week'].forEach((s) => {
+        const btn = document.getElementById(`stats-scope-${s}`);
+        if (!btn) return;
+        btn.className = state.statsScope === s
+          ? 'px-3 py-1 text-xs font-bold rounded-lg transition bg-white text-indigo-700 shadow-sm'
+          : 'px-3 py-1 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900';
+      });
+
+      const baseDate = parseDate(state.selectedDate);
+      let rangeStart = '';
+      let rangeEnd = '';
+
+      if (state.statsScope === 'week') {
+        const wk = getWeekDates(state.selectedDate);
+        rangeStart = wk[0];
+        rangeEnd = wk[4];
+        if (labelEl) labelEl.textContent = `기준 주 (${getDayLabel(rangeStart)} ~ ${getDayLabel(rangeEnd)})`;
+      } else if (state.statsScope === 'month') {
+        const y = baseDate.getFullYear();
+        const m = baseDate.getMonth();
+        rangeStart = formatDate(new Date(y, m, 1));
+        rangeEnd = formatDate(new Date(y, m + 1, 0));
+        if (labelEl) labelEl.textContent = `기준 월 (${y}년 ${m + 1}월)`;
+      } else {
+        if (labelEl) labelEl.textContent = '전체 등록 일정 기준';
+      }
+
+      const countMap = new Map();
+      let totalAssigned = 0;
+      let totalUnassigned = 0;
+
+      state.events.forEach((ev) => {
+        if (!ev.needsSub || !Array.isArray(ev.subPeriods) || ev.subPeriods.length === 0) return;
+        if (state.statsScope !== 'all') {
+          const evEnd = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
+          if (evEnd < rangeStart || ev.startDate > rangeEnd) return;
+        }
+
+        ev.subPeriods.forEach((p) => {
+          const teacher = ev.subs && ev.subs[String(p)] ? String(ev.subs[String(p)]).trim() : '';
+          if (teacher) {
+            totalAssigned += 1;
+            countMap.set(teacher, (countMap.get(teacher) || 0) + 1);
+          } else {
+            totalUnassigned += 1;
+          }
+        });
+      });
+
+      const sorted = Array.from(countMap.entries()).sort((a, b) => {
+        if (b[1] !== a[1]) return b[1] - a[1];
+        return a[0].localeCompare(b[0], 'ko');
+      });
+
+      const maxCount = sorted.length > 0 ? sorted[0][1] : 1;
+
+      const kpiHtml = `
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+            <div class="text-[11px] text-slate-500">배정 완료</div>
+            <div class="text-lg font-extrabold text-emerald-700">${totalAssigned}시수</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+            <div class="text-[11px] text-slate-500">미배정</div>
+            <div class="text-lg font-extrabold text-rose-600">${totalUnassigned}시수</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+            <div class="text-[11px] text-slate-500">참여 교사</div>
+            <div class="text-lg font-extrabold text-indigo-700">${sorted.length}명</div>
+          </div>
+        </div>
+      `;
+
+      if (sorted.length === 0) {
+        area.innerHTML = `
+          ${kpiHtml}
+          <div class="p-8 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+            해당 기간에 배정 완료된 보결 수업이 없습니다.
+          </div>
+        `;
+        return;
+      }
+
+      const listHtml = sorted.map(([teacher, count], idx) => {
+        const pct = Math.max(8, Math.round((count / maxCount) * 100));
+        return `
+          <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-slate-200">
+            <span class="w-6 text-center text-xs font-bold text-slate-400">${idx + 1}</span>
+            <span class="w-20 text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(teacher)}</span>
+            <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-500" style="width:${pct}%"></div>
+            </div>
+            <span class="w-12 text-right text-xs font-extrabold text-indigo-700">${count}시수</span>
+          </div>
+        `;
+      }).join('');
+
+      area.innerHTML = `${kpiHtml}<div class="space-y-2">${listHtml}</div>`;
+    }
+
+    // =========================================================================
+    // 13. 역할 기반 비밀번호 로그인 게이트 & Firebase 연동 가이드
+    // =========================================================================
+    function togglePasswordVisibility(inputId, iconId) {
+      const inputEl = document.getElementById(inputId);
+      const iconEl = document.getElementById(iconId);
+      if (!inputEl) return;
+      const show = inputEl.type === 'password';
+      inputEl.type = show ? 'text' : 'password';
+      if (iconEl) {
+        iconEl.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
+        safeCreateIcons();
+      }
+    }
+
+    function selectLoginRole(role) {
+      state.selectedLoginRole = role === 'admin' ? 'admin' : 'teacher';
+      const teacherBtn = document.getElementById('login-role-teacher');
+      const adminBtn = document.getElementById('login-role-admin');
+      const pwLabel = document.getElementById('auth-gate-pw-label');
+      const errEl = document.getElementById('auth-gate-error');
+
+      if (teacherBtn && adminBtn) {
+        if (state.selectedLoginRole === 'teacher') {
+          teacherBtn.className = 'flex flex-col items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-white text-blue-700 shadow-sm';
+          adminBtn.className = 'flex flex-col items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        } else {
+          teacherBtn.className = 'flex flex-col items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900';
+          adminBtn.className = 'flex flex-col items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold transition bg-white text-indigo-700 shadow-sm';
+        }
+      }
+
+      if (pwLabel) {
+        pwLabel.textContent = state.selectedLoginRole === 'admin' ? '교무(관리자) 비밀번호' : '일반 교사 공용 비밀번호';
+      }
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+    }
+
+    function fillDemoLogin(role) {
+      if (state.authMode === 'firebase-role') return;
+      selectLoginRole(role);
+      const pwInput = document.getElementById('auth-gate-pw');
+      if (pwInput) {
+        pwInput.value = DEMO_PASSWORDS[role] || '';
+        pwInput.focus();
+      }
+    }
+
+    function openAuthGateModal() {
+      const modal = document.getElementById('auth-gate-modal');
+      const demoBanner = document.getElementById('auth-demo-banner');
+      const pwInput = document.getElementById('auth-gate-pw');
+      const pwIcon = document.getElementById('auth-gate-pw-icon');
+      const errEl = document.getElementById('auth-gate-error');
+      const modeHint = document.getElementById('auth-gate-mode-hint');
+      if (!modal) return;
+
+      if (demoBanner) {
+        demoBanner.classList.toggle('hidden', state.authMode === 'firebase-role');
+      }
+      if (modeHint) {
+        modeHint.textContent = state.authMode === 'firebase-role'
+          ? 'Firebase 실시간 DB와 보안 연결됨'
+          : '아이디 없이 공용 비밀번호로 접속합니다.';
+      }
+      if (pwInput) {
+        pwInput.value = '';
+        pwInput.type = 'password';
+      }
+      if (pwIcon) {
+        pwIcon.setAttribute('data-lucide', 'eye');
+      }
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+
+      selectLoginRole(state.selectedLoginRole || 'teacher');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+      setTimeout(() => { if (pwInput) pwInput.focus(); }, 60);
+    }
+
+    function closeAuthGateModal() {
+      const modal = document.getElementById('auth-gate-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function showAuthGateError(msg) {
+      const errEl = document.getElementById('auth-gate-error');
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    async function handleAuthGateSubmit(e) {
+      e.preventDefault();
+      const role = state.selectedLoginRole;
+      const pwInput = document.getElementById('auth-gate-pw');
+      const submitBtn = document.getElementById('auth-gate-submit-btn');
+      const pw = pwInput ? pwInput.value : '';
+
+      if (!pw) {
+        showAuthGateError('비밀번호를 입력해 주세요.');
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        if (state.authMode === 'firebase-role' && firebaseBridge) {
+          await firebaseBridge.loginRole(role, pw);
+          showToast(`${ROLE_LABELS[role]} 계정으로 입장했습니다.`, 'success');
+        } else {
+          if (pw !== DEMO_PASSWORDS[role]) {
+            showAuthGateError(`체험 비밀번호가 일치하지 않습니다. (${ROLE_LABELS[role]}: ${DEMO_PASSWORDS[role]})`);
+            if (pwInput) pwInput.select();
+            return;
+          }
+          state.authRole = role;
+          closeAuthGateModal();
+          render();
+          showToast(`${ROLE_LABELS[role]} 체험 권한으로 입장했습니다.`, 'success');
+        }
+      } catch (err) {
+        console.error('로그인 실패:', err);
+        const code = err && err.code ? err.code : '';
+        let msg = '로그인에 실패했습니다. 비밀번호와 선택한 역할을 확인해 주세요.';
+        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+          msg = `비밀번호가 올바르지 않습니다. 선택한 역할(${ROLE_LABELS[role]})을 확인해 주세요.`;
+        } else if (code === 'auth/operation-not-allowed') {
+          msg = 'Firebase 콘솔에서 이메일/비밀번호 로그인 방식을 활성화해 주세요.';
+        } else if (code === 'auth/too-many-requests') {
+          msg = '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+        } else if (code === 'auth/network-request-failed') {
+          msg = '네트워크 연결을 확인해 주세요.';
+        }
+        showAuthGateError(msg);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function handleLogout() {
+      editingSubTarget = null;
+      closeEventModal();
+      closeDataModal();
+      closeStatsModal();
+
+      if (state.authMode === 'firebase-role' && firebaseBridge) {
+        try {
+          await firebaseBridge.logout();
+          showToast('로그아웃되었습니다.', 'info');
+        } catch (err) {
+          console.error('로그아웃 오류:', err);
+          showToast('로그아웃 중 오류가 발생했습니다.', 'error');
+        }
+        return;
+      }
+
+      state.authRole = null;
+      openAuthGateModal();
+      render();
+    }
+
+    function openFirebaseGuideModal() {
+      const modal = document.getElementById('firebase-guide-modal');
+      const modeEl = document.getElementById('guide-current-mode');
+      const uidEl = document.getElementById('guide-current-uid');
+      if (!modal) return;
+
+      if (modeEl) {
+        modeEl.textContent = state.authMode === 'firebase-role'
+          ? 'Firebase 실시간 공유 (역할 인증 활성)'
+          : (state.authMode === 'preview-firestore'
+            ? '미리보기 체험 모드 (샌드박스 DB 연동)'
+            : '오프라인 체험 모드 (메모리)');
+      }
+      if (uidEl) uidEl.textContent = state.authUid || '없음 (메모리 체험)';
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+    }
+
+    function closeFirebaseGuideModal() {
+      const modal = document.getElementById('firebase-guide-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyTextById(elementId, successMessage) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const text = el.textContent || '';
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      try {
+        ta.select();
+        const ok = document.execCommand('copy');
+        showToast(ok ? successMessage : '복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.', ok ? 'success' : 'warning');
+      } catch (err) {
+        showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.', 'warning');
+      } finally {
+        if (ta.parentNode) document.body.removeChild(ta);
+      }
+    }
+
+    function openDataModal() {
+      if (!ensureAdmin('데이터 관리는 교무 계정 전용입니다.')) return;
+      const modal = document.getElementById('data-modal');
+      const countEl = document.getElementById('data-count-info');
+      const modeEl = document.getElementById('data-mode-info');
+      if (!modal) return;
+      if (countEl) countEl.textContent = `${state.events.length}건`;
+      if (modeEl) {
+        modeEl.textContent = state.authMode === 'firebase-role'
+          ? 'Firebase 실시간 공유'
+          : (state.authMode === 'preview-firestore' ? '체험(실시간DB)' : '체험(메모리)');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+    }
+
+    function closeDataModal() {
+      const modal = document.getElementById('data-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 14. JSON 내보내기 / 불러오기 / 샘플 복원 / 전체 초기화 (교무 전용)
+    // =========================================================================
+    function exportJSON() {
+      if (!ensureAdmin()) return;
+      try {
+        const payload = {
+          app: '보결(결보강) 및 출장·연수 현황 보드',
+          version: 1,
+          exportedAt: formatDateTimeNow(),
+          events: state.events
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `보결_출장현황_백업_${formatDate(new Date())}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('JSON 백업 파일을 내려받았습니다.', 'success');
+      } catch (err) {
+        console.error('백업 내보내기 오류:', err);
+        showToast('백업 파일 생성 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    function importJSON(event) {
+      if (!ensureAdmin()) {
+        event.target.value = '';
+        return;
+      }
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          const rawList = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.events) ? parsed.events : null);
+          if (!rawList) {
+            showToast('올바른 JSON 백업 형식이 아닙니다.', 'error');
+            return;
+          }
+          const normalized = rawList.map(normalizeEvent).filter(Boolean);
+          openConfirm(
+            '데이터 불러오기',
+            `파일의 ${normalized.length}건으로 현재 일정(${state.events.length}건)을 교체하시겠습니까?`,
+            async () => {
+              if (!ensureAdmin()) return;
+              try {
+                await persistReplaceAllEvents(normalized);
+                const countEl = document.getElementById('data-count-info');
+                if (countEl) countEl.textContent = `${state.events.length}건`;
+                render();
+                showToast(`${normalized.length}건의 일정을 불러왔습니다.`, 'success');
+              } catch (err) {
+                console.error('데이터 불러오기 오류:', err);
+                showToast('데이터 교체 중 오류가 발생했습니다.', 'error');
+              }
+            },
+            '교체'
+          );
+        } catch (err) {
+          console.error('JSON 파싱 오류:', err);
+          showToast('JSON 파일을 읽는 중 오류가 발생했습니다.', 'error');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function restoreSampleData() {
+      if (!ensureAdmin()) return;
+      openConfirm(
+        '샘플 데이터 복원',
+        '현재 일정을 체험용 샘플 데이터로 교체하시겠습니까?',
+        async () => {
+          if (!ensureAdmin()) return;
+          try {
+            await persistReplaceAllEvents(createSampleEvents());
+            const countEl = document.getElementById('data-count-info');
+            if (countEl) countEl.textContent = `${state.events.length}건`;
+            render();
+            showToast('샘플 데이터를 복원했습니다.', 'success');
+          } catch (err) {
+            console.error('샘플 복원 오류:', err);
+            showToast('샘플 복원 중 오류가 발생했습니다.', 'error');
+          }
+        },
+        '복원'
+      );
+    }
+
+    function clearAllData() {
+      if (!ensureAdmin()) return;
+      openConfirm(
+        '전체 데이터 초기화',
+        '저장된 모든 출장·연수 및 보결 배정 내역이 삭제됩니다. 계속하시겠습니까?',
+        async () => {
+          if (!ensureAdmin()) return;
+          try {
+            await persistReplaceAllEvents([]);
+            const countEl = document.getElementById('data-count-info');
+            if (countEl) countEl.textContent = '0건';
+            render();
+            showToast('모든 일정을 초기화했습니다.', 'success');
+          } catch (err) {
+            console.error('전체 초기화 오류:', err);
+            showToast('데이터 초기화 중 오류가 발생했습니다.', 'error');
+          }
+        },
+        '전체 삭제'
+      );
+    }
+
+    // =========================================================================
+    // 15. 인쇄 제어 및 샌드박스(미리보기) 대체 출력 기능
+    // =========================================================================
+    function prepareForPrint() {
+      if (editingSubTarget) {
+        editingSubTarget = null;
+        render();
+      }
+
+      const orient = state.view === 'daily' ? 'portrait' : 'landscape';
+      const dynStyle = document.getElementById('dynamic-print-page-style');
+      if (dynStyle) {
+        dynStyle.textContent = `@media print { @page { size: A4 ${orient}; margin: 10mm; } }`;
+      }
+
+      const viewTitleMap = { daily: '일간', weekly: '주간', monthly: '월간' };
+      const titleEl = document.getElementById('print-title');
+      const subEl = document.getElementById('print-subtitle');
+      const filterEl = document.getElementById('print-filter-info');
+      const tsEl = document.getElementById('print-timestamp');
+
+      if (titleEl) titleEl.textContent = `보결(결보강) 및 출장·연수 현황 (${viewTitleMap[state.view] || ''})`;
+      if (subEl) subEl.textContent = getCurrentPeriodLabel();
+      if (filterEl) filterEl.textContent = `필터: ${getActiveFilterSummary()}`;
+      if (tsEl) tsEl.textContent = `출력 일시: ${formatDateTimeNow()}`;
+    }
+
+    function isLikelyPrintRestricted() {
+      try {
+        if (window.self === window.top) return false;
+        const fe = window.frameElement;
+        if (fe && fe.hasAttribute('sandbox')) {
+          const sb = String(fe.getAttribute('sandbox') || '');
+          if (!sb.includes('allow-modals')) return true;
+        }
+        return false;
+      } catch (err) {
+        return true;
+      }
+    }
+
+    function handlePrint() {
+      prepareForPrint();
+      if (isLikelyPrintRestricted()) {
+        openPrintFallbackModal();
+        return;
+      }
+      tryNativePrint();
+    }
+
+    function tryNativePrint() {
+      prepareForPrint();
+      closePrintFallbackModal();
+
+      let beforePrintFired = false;
+      const onBefore = () => { beforePrintFired = true; };
+      window.addEventListener('beforeprint', onBefore, { once: true });
+
+      const start = Date.now();
+      try {
+        window.print();
+      } catch (err) {
+        window.removeEventListener('beforeprint', onBefore);
+        openPrintFallbackModal();
+        return;
+      }
+
+      setTimeout(() => {
+        window.removeEventListener('beforeprint', onBefore);
+        const elapsed = Date.now() - start;
+        if (!beforePrintFired && elapsed < 120 && window.self !== window.top) {
+          openPrintFallbackModal();
+        }
+      }, 250);
+    }
+
+    function openPrintFallbackModal() {
+      const modal = document.getElementById('print-fallback-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+    }
+
+    function closePrintFallbackModal() {
+      const modal = document.getElementById('print-fallback-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function buildPrintableHtml() {
+      const orient = state.view === 'daily' ? 'portrait' : 'landscape';
+      const viewLabel = state.view === 'daily' ? '일간' : (state.view === 'weekly' ? '주간' : '월간');
+      const periodLabel = getCurrentPeriodLabel();
+      const filterLabel = getActiveFilterSummary();
+      const printedAt = formatDateTimeNow();
+      const filtered = getFilteredEvents();
+
+      let bodyHtml = '';
+
+      if (state.view === 'daily') {
+        const list = getEventsForDate(state.selectedDate, filtered);
+        const rows = list.length === 0
+          ? '<tr><td colspan="6" style="text-align:center;padding:24px;color:#64748b;">등록된 일정이 없습니다.</td></tr>'
+          : list.map((ev) => {
+            const deptLabel = getDeptMeta(ev.dept).label;
+            const reasonText = isRestrictedReasonType(ev.type) ? '비공개' : (ev.reason || '-');
+            const subText = (ev.needsSub && ev.subPeriods.length > 0)
+              ? ev.subPeriods.map((p) => {
+                const t = ev.subs && ev.subs[String(p)] ? ev.subs[String(p)] : '미배정';
+                return `${p}교시: ${t}`;
+              }).join(', ')
+              : '없음';
+            return `
+              <tr>
+                <td>${escapeHtml(deptLabel)}</td>
+                <td><strong>${escapeHtml(ev.name)}</strong></td>
+                <td>${escapeHtml(ev.type)}</td>
+                <td>${escapeHtml(ev.time || '종일')}</td>
+                <td>${escapeHtml(reasonText)}</td>
+                <td>${escapeHtml(subText)}</td>
+              </tr>
+            `;
+          }).join('');
+
+        bodyHtml = `
+          <table>
+            <thead>
+              <tr>
+                <th style="width:10%;">학년/학급</th>
+                <th style="width:11%;">성명</th>
+                <th style="width:9%;">유형</th>
+                <th style="width:14%;">시간</th>
+                <th style="width:26%;">사유 / 장소</th>
+                <th style="width:30%;">보결 배정 (교무 입력)</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+      } else if (state.view === 'weekly') {
+        const weekDates = getWeekDates(state.selectedDate);
+        const rowsToDisplay = DEPTS.concat([UNASSIGNED_DEPT]).filter((dept) => {
+          if (state.filterDept === 'ALL') return true;
+          if (state.filterDept === '__NONE__') return dept.id === '';
+          return dept.id === state.filterDept;
+        });
+
+        const thead = weekDates.map(d => `<th>${escapeHtml(getDayLabel(d))}</th>`).join('');
+        const tbody = rowsToDisplay.map((dept) => {
+          const cells = weekDates.map((dStr) => {
+            const list = sortEvents(filtered.filter(ev => ev.dept === dept.id && isDateInRange(dStr, ev.startDate, ev.endDate)));
+            const html = list.map((ev) => {
+              const st = getEventSubStats(ev);
+              const subTxt = st.total > 0 ? (st.unassigned > 0 ? ` (미배정 ${st.unassigned})` : ' (배정완료)') : '';
+              return `<div class="cell-item"><strong>${escapeHtml(ev.name)}</strong> [${escapeHtml(ev.type)}]${escapeHtml(subTxt)}</div>`;
+            }).join('');
+            return `<td>${html}</td>`;
+          }).join('');
+          return `<tr><th style="background:#f8fafc;">${escapeHtml(dept.label)}</th>${cells}</tr>`;
+        }).join('');
+
+        bodyHtml = `
+          <table>
+            <thead><tr><th style="width:10%;">학년/학급</th>${thead}</tr></thead>
+            <tbody>${tbody}</tbody>
+          </table>
+        `;
+      } else {
+        const { cells } = getMonthGridDates(state.selectedDate);
+        const thead = WEEKDAYS_KO.map(w => `<th>${w}</th>`).join('');
+        let tbody = '';
+        for (let i = 0; i < cells.length; i += 7) {
+          const row = cells.slice(i, i + 7).map((cell) => {
+            const list = getEventsForDate(cell.date, filtered);
+            const items = list.map((ev) => {
+              const deptLabel = ev.dept ? `${getDeptMeta(ev.dept).label} ` : '';
+              return `<div class="cell-item">${escapeHtml(deptLabel)}<strong>${escapeHtml(ev.name)}</strong>(${escapeHtml(ev.type)})</div>`;
+            }).join('');
+            return `<td style="min-height:68px;${cell.inMonth ? '' : 'background:#f8fafc;color:#94a3b8;'}"><div class="day-num">${cell.dayNum}</div>${items}</td>`;
+          }).join('');
+          tbody += `<tr>${row}</tr>`;
+        }
+        bodyHtml = `<table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>`;
+      }
+
+      const doctype = '<!DOCTYPE ' + 'html>';
+      const openScript = '<' + 'script>';
+      const closeScript = '</' + 'script>';
+
+      return [
+        doctype,
+        '<html lang="ko"><head><meta charset="UTF-8" />',
+        `<title>보결 및 출장·연수 현황 (${escapeHtml(viewLabel)})</title>`,
+        `<style>
+          @page { size: A4 ${orient}; margin: 10mm; }
+          body { font-family: 'Noto Sans KR', -apple-system, sans-serif; color: #0f172a; margin: 0; padding: 12px; font-size: 11px; }
+          .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+          .toolbar button { padding: 6px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #4f46e5; color: #fff; font-weight: 700; cursor: pointer; }
+          .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
+          .hdr h1 { margin: 0; font-size: 18px; }
+          .hdr p { margin: 3px 0 0; color: #475569; font-size: 12px; }
+          .meta { text-align: right; color: #475569; font-size: 11px; line-height: 1.5; }
+          table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px; vertical-align: top; word-break: break-word; }
+          thead th { background: #f1f5f9; font-weight: 700; text-align: center; }
+          .day-num { font-weight: 700; margin-bottom: 3px; }
+          .cell-item { font-size: 10px; line-height: 1.35; margin-bottom: 2px; }
+          @media print { .toolbar { display: none; } body { padding: 0; } }
+        </style></head><body>`,
+        '<div class="toolbar"><button onclick="window.print()">인쇄 / PDF 저장</button></div>',
+        `<div class="hdr">
+          <div>
+            <h1>보결(결보강) 및 출장·연수 현황 (${escapeHtml(viewLabel)})</h1>
+            <p>${escapeHtml(periodLabel)}</p>
+          </div>
+          <div class="meta">
+            <div>필터: ${escapeHtml(filterLabel)}</div>
+            <div>출력 일시: ${escapeHtml(printedAt)}</div>
+          </div>
+        </div>`,
+        bodyHtml,
+        `${openScript}window.addEventListener('load',function(){setTimeout(function(){try{window.print();}catch(e){}},250);});${closeScript}`,
+        '</body></html>'
+      ].join('\n');
+    }
+
+    function openPrintableWindow() {
+      try {
+        const win = window.open('', '_blank', 'width=1024,height=768');
+        if (!win) {
+          showToast('팝업이 차단되었습니다. HTML 파일 저장을 이용해 주세요.', 'warning');
+          return;
+        }
+        win.document.open();
+        win.document.write(buildPrintableHtml());
+        win.document.close();
+        closePrintFallbackModal();
+      } catch (err) {
+        console.error('인쇄 창 열기 오류:', err);
+        showToast('새 창을 열 수 없습니다. 인쇄용 HTML 파일 저장을 이용해 주세요.', 'warning');
+      }
+    }
+
+    function downloadPrintableHtml() {
+      try {
+        const blob = new Blob([buildPrintableHtml()], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `보결_출장현황_${state.view}_${state.selectedDate}.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('인쇄용 HTML 파일을 저장했습니다. 파일을 열어 인쇄하세요.', 'success');
+      } catch (err) {
+        console.error('인쇄용 HTML 저장 오류:', err);
+        showToast('파일 저장 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // 앱 시작
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initUI);
+    } else {
+      initUI();
+    }
+  </script>
+
+  <!-- ==================== Firebase 실시간 DB & 공용 역할 인증 모듈 ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signInWithCustomToken,
+      signInAnonymously,
+      signOut,
+      onAuthStateChanged,
+      setPersistence,
+      browserLocalPersistence
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      deleteField,
+      onSnapshot,
+      getDocs,
+      writeBatch,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // ★ GitHub Pages 배포 시 본인의 Firebase 웹 앱 설정값을 아래에 붙여넣으세요.
+    //   (비워두면 미리보기/체험 모드로 동작합니다.)
+    // =========================================================================
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    // 역할별 내부 고정 계정 (화면에는 숨기고 비밀번호만 입력합니다)
+    const ROLE_EMAILS = {
+      teacher: 'teacher@school.local',
+      admin: 'admin@school.local'
+    };
+
+    const COLLECTION_NAME = 'school_sub_events';
+
+    function getRoleFromEmail(email) {
+      const normalized = String(email || '').trim().toLowerCase();
+      if (normalized === ROLE_EMAILS.admin) return 'admin';
+      if (normalized === ROLE_EMAILS.teacher) return 'teacher';
+      return null;
+    }
+
+    // 예시 안내 문구가 그대로 남아 있는 경우를 방지
+    const isRealConfig = Boolean(
+      MANUAL_FIREBASE_CONFIG.apiKey &&
+      !MANUAL_FIREBASE_CONFIG.apiKey.includes('여기에') &&
+      MANUAL_FIREBASE_CONFIG.projectId &&
+      !MANUAL_FIREBASE_CONFIG.projectId.includes('프로젝트ID')
+    );
+
+    let envConfig = null;
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        envConfig = JSON.parse(__firebase_config);
+      }
+    } catch (err) {
+      envConfig = null;
+    }
+
+    const mode = isRealConfig
+      ? 'firebase-role'
+      : (envConfig ? 'preview-firestore' : 'demo-memory');
+
+    const activeConfig = isRealConfig ? MANUAL_FIREBASE_CONFIG : envConfig;
+    const activeAppId = typeof __app_id !== 'undefined'
+      ? __app_id
+      : (MANUAL_FIREBASE_CONFIG.projectId || 'default-app-id');
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeFn = null;
+
+    function getEventsCollectionRef() {
+      return collection(db, 'artifacts', activeAppId, 'public', 'data', COLLECTION_NAME);
+    }
+
+    function getEventDocRef(eventId) {
+      return doc(db, 'artifacts', activeAppId, 'public', 'data', COLLECTION_NAME, String(eventId));
+    }
+
+    const bridge = {
+      mode,
+      appId: activeAppId,
+
+      init: async ({ onAuthReady, onAuthError }) => {
+        if (mode === 'demo-memory' || !activeConfig) return;
+        try {
+          const app = initializeApp(activeConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (mode === 'firebase-role') {
+            try {
+              await setPersistence(auth, browserLocalPersistence);
+            } catch (pErr) {
+              console.warn('인증 세션 지속 설정 건너뜀:', pErr);
+            }
+
+            onAuthStateChanged(auth, (user) => {
+              currentUser = user || null;
+              const role = user ? getRoleFromEmail(user.email) : null;
+              onAuthReady({
+                uid: user ? user.uid : '',
+                email: user ? (user.email || '') : '',
+                role
+              });
+            });
+          } else {
+            // preview-firestore: CustomToken 우선, 없으면 익명 인증 선행
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+              await signInAnonymously(auth);
+            }
+            currentUser = auth.currentUser;
+            onAuthReady({
+              uid: currentUser ? currentUser.uid : '',
+              email: currentUser ? (currentUser.email || '') : '',
+              role: null
+            });
+          }
+        } catch (err) {
+          if (typeof onAuthError === 'function') onAuthError(err);
+        }
+      },
+
+      loginRole: async (role, password) => {
+        if (mode !== 'firebase-role' || !auth) return;
+        const email = ROLE_EMAILS[role];
+        if (!email) throw new Error('지원하지 않는 역할입니다.');
+        await signInWithEmailAndPassword(auth, email, password);
+      },
+
+      logout: async () => {
+        bridge.unsubscribeEvents();
+        if (auth) {
+          await signOut(auth);
+        }
+      },
+
+      subscribeEvents: (onData, onError) => {
+        if (!db || !currentUser) return;
+        bridge.unsubscribeEvents();
+
+        const colRef = getEventsCollectionRef();
+        unsubscribeFn = onSnapshot(
+          colRef,
+          (snapshot) => {
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data() || {};
+              list.push({ ...data, id: docSnap.id });
+            });
+            onData(list);
+          },
+          (err) => {
+            if (typeof onError === 'function') onError(err);
+          }
+        );
+      },
+
+      unsubscribeEvents: () => {
+        if (typeof unsubscribeFn === 'function') {
+          unsubscribeFn();
+          unsubscribeFn = null;
+        }
+      },
+
+      upsertEvent: async (payload, { isEdit = false, preserveSubs = false } = {}) => {
+        if (!db || !currentUser) return;
+        const docRef = getEventDocRef(payload.id);
+
+        if (isEdit && preserveSubs) {
+          // 일반 교사 수정: subs 필드를 제외하여 DB 보안 규칙 준수 및 동시 수정 충돌 방지
+          await updateDoc(docRef, {
+            dept: payload.dept,
+            name: payload.name,
+            type: payload.type,
+            startDate: payload.startDate,
+            endDate: payload.endDate,
+            time: payload.time,
+            reason: payload.reason,
+            needsSub: payload.needsSub,
+            subPeriods: payload.subPeriods,
+            updatedAt: serverTimestamp()
+          });
+          return;
+        }
+
+        const saveBody = {
+          dept: payload.dept,
+          name: payload.name,
+          type: payload.type,
+          startDate: payload.startDate,
+          endDate: payload.endDate,
+          time: payload.time,
+          reason: payload.reason,
+          needsSub: payload.needsSub,
+          subPeriods: payload.subPeriods,
+          subs: preserveSubs ? {} : (payload.subs || {}),
+          updatedAt: serverTimestamp()
+        };
+        if (!isEdit) {
+          saveBody.createdAt = serverTimestamp();
+        }
+        await setDoc(docRef, saveBody);
+      },
+
+      updateSingleSub: async (eventId, period, teacher) => {
+        if (!db || !currentUser) return;
+        const docRef = getEventDocRef(eventId);
+        const fieldPath = `subs.${period}`;
+        await updateDoc(docRef, {
+          [fieldPath]: teacher ? teacher : deleteField(),
+          updatedAt: serverTimestamp()
+        });
+      },
+
+      deleteEvent: async (eventId) => {
+        if (!db || !currentUser) return;
+        await deleteDoc(getEventDocRef(eventId));
+      },
+
+      replaceAllEvents: async (eventsList) => {
+        if (!db || !currentUser) return;
+        const colRef = getEventsCollectionRef();
+        const existingSnap = await getDocs(colRef);
+        const nextIds = new Set(eventsList.map(ev => String(ev.id)));
+        const ops = [];
+
+        existingSnap.forEach((docSnap) => {
+          if (!nextIds.has(docSnap.id)) {
+            ops.push({ type: 'delete', ref: docSnap.ref });
+          }
+        });
+
+        eventsList.forEach((ev) => {
+          ops.push({
+            type: 'set',
+            ref: getEventDocRef(ev.id),
+            data: {
+              dept: ev.dept,
+              name: ev.name,
+              type: ev.type,
+              startDate: ev.startDate,
+              endDate: ev.endDate,
+              time: ev.time,
+              reason: ev.reason,
+              needsSub: ev.needsSub,
+              subPeriods: ev.subPeriods,
+              subs: ev.subs || {},
+              updatedAt: serverTimestamp()
+            }
+          });
+        });
+
+        const CHUNK_SIZE = 400;
+        for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+          const batch = writeBatch(db);
+          const chunk = ops.slice(i, i + CHUNK_SIZE);
+          chunk.forEach((op) => {
+            if (op.type === 'delete') batch.delete(op.ref);
+            else batch.set(op.ref, op.data);
+          });
+          await batch.commit();
+        }
+      }
+    };
+
+    window.SchoolFirebase = bridge;
+    if (typeof window.onSchoolFirebaseReady === 'function') {
+      window.onSchoolFirebaseReady(bridge);
+    }
+  </script>
+</body>
+</html>
